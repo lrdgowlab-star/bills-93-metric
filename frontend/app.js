@@ -42,6 +42,7 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
 let seasons = [];
 let view = "this-week";
 let slate;
+let staticHosting = false;
 let bankroll;
 let travelBacktest;
 let chemistryMax;
@@ -347,7 +348,7 @@ function renderSlate() {
   const season = seasonAt(byId("preview-season"));
   const week = season?.weeks.find((entry) => entry.week === Number(byId("preview-week").value));
   byId("preview-selectors").hidden = live;
-  byId("slate-banner").textContent = live ? `Live NFL Slate — Week ${slate.week}, ${slate.season}`
+  byId("slate-banner").textContent = live ? `${staticHosting ? "Published NFL Slate" : "Live NFL Slate"} — Week ${slate.week}, ${slate.season}`
     : week ? `${slate.reason === "espn_unavailable" ? "Live Slate Unavailable" : "Offseason / No Live Odds"} — Previewing Latest Weekly Slate (Week ${week.week}, ${season.season})`
     : "No historical weekly slate is available.";
   const games = live ? slate.games : (week?.games ?? []).filter((game) => game.result !== "pending");
@@ -372,9 +373,21 @@ function renderSlate() {
 async function loadSlate(refresh = false) {
   const button = byId("refresh-slate");
   button.disabled = true;
-  byId("slate-banner").textContent = "Checking the ESPN scoreboard…";
+  byId("slate-banner").textContent = staticHosting ? "Loading the published slate…" : "Checking the ESPN scoreboard…";
   try {
-    slate = await api(`./api/upcoming${refresh ? "?refresh=1" : ""}`);
+    if (staticHosting) {
+      slate = await api("./data/upcoming.json");
+      if (slate.mode === "live") {
+        slate.games = slate.games.filter((game) => Date.parse(game.kickoff) > Date.now());
+        if (!slate.games.length) slate = { mode: "preview", reason: "no_live_odds" };
+      }
+    } else {
+      try {
+        slate = await api(`./api/upcoming${refresh ? "?refresh=1" : ""}`);
+      } catch {
+        slate = await api("./data/upcoming.json");
+      }
+    }
   } catch {
     slate = { mode: "preview", reason: "espn_unavailable" };
   } finally {
@@ -543,9 +556,26 @@ async function api(path, options) {
 }
 
 async function load() {
-  const data = await api("./api/data");
+  let data;
+  try {
+    data = await api("./api/data");
+    staticHosting = false;
+  } catch (error) {
+    try {
+      data = await api("./data/backtest_results.json");
+    } catch {
+      throw error;
+    }
+    staticHosting = true;
+  }
   if (!data.seasons?.length) throw new Error("No seasons in the backtest bundle.");
   if (data.schema_version !== 3) throw new Error("Refresh the data to build the O-Line bankroll backtest.");
+  byId("refresh").hidden = staticHosting;
+  byId("refresh-slate").hidden = staticHosting;
+  const snapshot = byId("snapshot-time");
+  const timestamp = Date.parse(data.generated_at);
+  snapshot.hidden = !staticHosting || !Number.isFinite(timestamp);
+  snapshot.textContent = snapshot.hidden ? "" : `Data refreshed ${new Date(timestamp).toLocaleString()}`;
   bankroll = data.bankroll;
   travelBacktest = data.travel_backtest;
   chemistryMax = data.model.chemistry_total_overlap;
@@ -618,6 +648,7 @@ async function initialize() {
 }
 
 byId("refresh").addEventListener("click", async () => {
+  if (staticHosting) return;
   const refresh = byId("refresh");
   refresh.disabled = true;
   status("Refreshing sources and rebuilding the backtest…");
