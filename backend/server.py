@@ -2,6 +2,7 @@
 
 import gzip
 import json
+import os
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -122,6 +123,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    with ThreadingHTTPServer(("0.0.0.0", 8000), DashboardHandler) as server:
-        print("Bills Metric: http://0.0.0.0:8000", flush=True)
+    port = int(os.environ.get("PORT", "8000"))
+    with ThreadingHTTPServer(("0.0.0.0", port), DashboardHandler) as server:
+        print(f"Bills Metric: http://0.0.0.0:{port}", flush=True)
         server.serve_forever()

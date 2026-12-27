@@ -111,26 +111,52 @@ def load_snaps(path):
     return offense, defense
 
 
-def top_four_by_game(roster_path, snap_path):
-    roles = {}
+def oline_snap_groups(roster_path, snap_path):
+    personnel = {}
     for row in csv_rows(roster_path):
         role = POSITIONS.get(row["depth_chart_position"]) or POSITIONS.get(row["position"])
         if role and row["pfr_id"]:
-            roles[row["team"], int(row["week"]), row["pfr_id"]] = role
+            years = bankroll.integer(row.get("years_exp"))
+            if years is None:
+                entry = bankroll.integer(row.get("entry_year") or row.get("rookie_year"))
+                years = int(row["season"]) - entry if entry is not None else None
+            personnel[row["team"], int(row["week"]), row["pfr_id"]] = role, years
     snaps = defaultdict(dict)
+    experience = {}
     for row in csv_rows(snap_path):
         player = row["pfr_player_id"]
         count = int(row["offense_snaps"] or 0)
         if not player or count <= 0:
             continue
-        position = roles.get((row["team"], int(row["week"]), player)) or POSITIONS.get(row["position"])
+        position, years = personnel.get((row["team"], int(row["week"]), player),
+                                        (POSITIONS.get(row["position"]), None))
         if position in {"T", "G", "OL"}:
-            group = snaps[row["game_id"], row["team"]]
+            key = (row["game_id"], row["team"])
+            group = snaps[key]
             group[player] = max(group.get(player, 0), count)
-    return {
+            experience[key, player] = years
+    rotations = {
         key: frozenset(sorted(group, key=lambda player: (-group[player], player))[:4])
         for key, group in snaps.items() if len(group) >= 4
     }
+    young_snaps = {
+        key: (sum(count for player, count in group.items() if experience[key, player] <= 1),
+              sum(group.values()))
+        for key, group in snaps.items() if all(experience[key, player] is not None for player in group)
+    }
+    return rotations, young_snaps
+
+
+def top_four_by_game(roster_path, snap_path):
+    return oline_snap_groups(roster_path, snap_path)[0]
+
+
+def young_snap_share(counts):
+    window = counts[-LOOKBACK:]
+    if not window or any(count is None for count in window):
+        return None
+    total = sum(count[1] for count in window)
+    return sum(count[0] for count in window) / total if total else None
 
 
 def continuity(team, current, earlier, rotations):
@@ -331,9 +357,10 @@ def compare(home_line, away_line, variant):
     return {"pick": team, "grade_gap": gap, "tier": "small" if gap < 2 else "medium" if gap < 5 else "great_wall"}
 
 
-def score_games(schedule, rosters, snaps, injuries, defense_snaps=None, rotations=None):
+def score_games(schedule, rosters, snaps, injuries, defense_snaps=None, rotations=None, young_snaps=None):
     defense_snaps = defense_snaps or {}
     rotations = rotations or {}
+    young_snaps = young_snaps or {}
     history = defaultdict(list)
     rotation_history = defaultdict(list)
     games = []
@@ -383,6 +410,11 @@ def score_games(schedule, rosters, snaps, injuries, defense_snaps=None, rotation
             "predictions": {v: compare(lines[home], lines[away], v) for v in VARIANTS},
             "trenches_predictions": {v: compare(trenches[home], trenches[away], v) for v in VARIANTS},
         }
+        for side, team in (("home", home), ("away", away)):
+            prior = [young_snaps.get((p["game_id"], team)) for p in rotation_history[team]
+                     if start and int(p["week"]) < week and kickoff(p) and kickoff(p) < start]
+            result[f"{side}_young_oline_snap_share"] = young_snap_share(prior)
+            result[f"{side}_young_oline_snaps"] = young_snaps.get((game["game_id"], team)) if complete else None
         result.update(bankroll.enrich(game, result))
         games.append(result)
         for team in (home, away):
@@ -536,8 +568,9 @@ def make_bundle(data_dir, seasons, refresh):
         snaps = fetch(data_dir, f"snap_counts/snap_counts_{season}.csv", refresh)
         injuries = fetch(data_dir, f"injuries/injuries_{season}.csv", refresh, optional=True)
         offense_snaps, defense_snaps = load_snaps(snaps)
+        rotations, young_snaps = oline_snap_groups(roster, snaps)
         games = score_games(selected[season], load_rosters(roster), offense_snaps,
-                            load_injuries(injuries), defense_snaps, top_four_by_game(roster, snaps))
+                            load_injuries(injuries), defense_snaps, rotations, young_snaps)
         rankings = rank_teams(games)
         by_week = defaultdict(list)
         for game in games:

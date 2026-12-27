@@ -61,6 +61,7 @@ class BankrollTests(unittest.TestCase):
         game = score_games([row], {}, {}, {})[0]
         game["predictions"]["size_and_injury"] = {"pick": "LA", "grade_gap": 10}
         game["home_chemistry"], game["away_chemistry"] = 8, 6
+        game["home_young_oline_snap_share"], game["away_young_oline_snap_share"] = 0, 0.25
         game.update(bankroll.enrich(row, game))
         self.assertTrue(game["signals"]["moneyline"]["great_wall_dog"])
         self.assertTrue(game["signals"]["moneyline"]["chemistry_dog"])
@@ -68,6 +69,9 @@ class BankrollTests(unittest.TestCase):
         self.assertTrue(game["signals"]["ats"]["chemistry"])
         self.assertFalse(game["signals"]["moneyline"]["trench_bullies_fav"])
         self.assertTrue(game["signals"]["ats"]["trench_bullies_fav"])
+        self.assertTrue(game["vet_line_edge"])
+        self.assertTrue(game["signals"]["moneyline"]["vet_line_dog"])
+        self.assertFalse(game["signals"]["ats"]["vet_line_dog"])
         self.assertTrue(game["signals"]["moneyline"]["buffalo_stampede"])
         self.assertFalse(game["signals"]["ats"]["buffalo_stampede"])
         book = bankroll.summarize([game], [2025])
@@ -77,8 +81,13 @@ class BankrollTests(unittest.TestCase):
         self.assertEqual(book["buffalo_stampede"]["ats"]["bets"], 0)
         self.assertEqual(book["trench_bullies_fav"]["moneyline"]["bets"], 0)
         self.assertEqual(book["trench_bullies_fav"]["ats"]["pushes"], 1)
+        self.assertEqual(book["vet_line_dog"]["moneyline"]["net_cents"], 13_500)
+        self.assertEqual(book["vet_line_dog"]["ats"]["bets"], 0)
         game["away_chemistry"] = 8
         self.assertFalse(bankroll.enrich(row, game)["signals"]["moneyline"]["chemistry"])
+        for share in (0, None):
+            game["away_young_oline_snap_share"] = share
+            self.assertFalse(bankroll.enrich(row, game)["vet_line_edge"])
 
     def test_stampede_requires_both_size_and_a_known_strict_chemistry_edge(self):
         row = fixture()

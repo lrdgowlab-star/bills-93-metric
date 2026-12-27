@@ -12,12 +12,14 @@ const strategies = {
 };
 const cohortLabels = { ...strategies, chemistry_dog: "Trench Bullies (DOG)", trench_bullies_fav: "Trench Bullies (FAV)", chemistry: "Trench Bullies (All)" };
 const jetLagBonus = "Jet-Lag Bonus";
+const contextLabels = { jet_lag: jetLagBonus, vet_line: "Vet Line" };
 const strategyArt = {
   buffalo_stampede: '<path d="M7.4 10C4 9.8 2.5 7.4 2.2 4.2c1.8 2 3.4 2.5 6.4 2.5m8 3.3c3.4-.2 4.9-2.6 5.2-5.8-1.8 2-3.4 2.5-6.4 2.5" fill="var(--bills-red)"/><path d="m12 4.6 2.1 1.2L16.8 5l.5 2.7 3 2.4-3.2 1.7-.9 5.4-1.7 2.9-2.5 1.1-2.5-1.1-1.7-2.9-.9-5.4-3.2-1.7 3-2.4.5-2.7 2.7.8Z" fill="currentColor"/><path d="m8.5 11 1.7.8m5.3-.8-1.7.8m-4.2 5.3 2.4.6 2.4-.6" fill="none" stroke="var(--inset)" stroke-width="1.35" stroke-linecap="round"/>',
   great_wall_dog: '<path d="M3 7V3h4v3h3V3h4v3h3V3h4v10c0 4-4 7-9 9-5-2-9-5-9-9Z" fill="currentColor"/><path d="M3 9h18M4 14h16M8 9v5m8-5v5m-4 0v6" stroke="var(--inset)" stroke-width="1.6"/>',
   chemistry: '<path d="M5 7 2 3l1 8 2 2v4l4 4h6l4-4v-4l2-2 1-8-3 4-3-3H8Z" fill="currentColor"/><path d="m7 10 3 2m7-2-3 2m-6 3h8v3H8Zm3 0v3m2-3v3" fill="none" stroke="var(--inset)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
   all: '<circle cx="12" cy="12" r="10" fill="currentColor"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="var(--inset)" stroke-width="1.2"/><circle cx="12" cy="12" r="2" fill="var(--inset)"/><path d="M7 10v4m10-4v4" fill="none" stroke="var(--inset)" stroke-width="2" stroke-linecap="round"/>',
   jet_lag: '<path d="M21 3c1 1 0 3-1 4l-4 4 3 8-2 2-5-7-4 4v3l-2 1-2-4-4-2 1-2h3l4-4-7-5 2-2 8 3 4-4c2-2 4-1 6 1Z" fill="currentColor" transform="translate(1 1) scale(.92)"/><path d="m16 6 2 2" stroke="var(--inset)" stroke-width="1.5" stroke-linecap="round"/>',
+  vet_line: '<path d="M12 2 3 5v7c0 4 4 8 9 10 5-2 9-6 9-10V5Z" fill="currentColor"/><path d="m12 5 1 2.7h2.9l-2.3 1.8.8 2.8-2.4-1.7-2.4 1.7.8-2.8-2.3-1.8H11Z" fill="#E6B64D"/><path d="m7 13 5 3 5-3m-3.5 5L12 19l-1.5-1" fill="none" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 const travelStrategies = {
   home: "Home team",
@@ -116,11 +118,13 @@ function renderStrategyLegend() {
       ["trench_bullies_fav", "ats", "FAV"], ["trench_bullies_fav", "moneyline", "FAV"],
     ],
     all: [["all", "moneyline"]],
+    vet_line: [["vet_line_dog", "ats", "DOG"]],
   };
   byId("legend-years").textContent = `${seasons[0].season}–${seasons.at(-1).season} backtest · wins–losses–pushes`;
   for (const [rule, entries] of Object.entries(rows)) {
     byId(`legend-results-${rule}`).innerHTML = entries.map(([cohort, market, label]) => {
-      const stats = bankroll[cohort][market];
+      const stats = bankroll[cohort]?.[market];
+      if (!stats) return "";
       const win = stats.win_pct == null ? "—" : `${decimal(stats.win_pct)}% wins`;
       const roi = stats.roi_pct == null ? "— ROI" : `${stats.roi_pct > 0 ? "+" : ""}${decimal(stats.roi_pct)}% ROI`;
       return `<span><strong>${label ? `${label} ` : ""}${marketPills[market]}</strong> · ${record(stats)} · ${win} · ${roi}</span>`;
@@ -283,7 +287,7 @@ function forcedBet(game) {
 }
 
 function strategyTrigger(rule, showName = false, role = "") {
-  const label = strategies[rule] || jetLagBonus;
+  const label = strategies[rule] || contextLabels[rule];
   return `<button type="button" class="strategy-trigger" data-rule="${rule}" aria-expanded="false" aria-describedby="meaning-${rule}"${showName ? "" : ` aria-label="${label}${role ? ` (${role})` : ""}"`}>${strategyIcon(rule)}${showName ? label : ""}${role ? `<span class="badge strategy-role">${role}</span>` : ""}</button>`;
 }
 
@@ -293,11 +297,12 @@ function strategyHeader(primary, picks, game) {
   const extras = [...new Set(picks.flatMap(({ rules }) => rules.map(strategyFamily)))].filter((rule) => rule !== family);
   const stampede = family === "buffalo_stampede";
   const secondary = stampede ? extras.filter((rule) => rule !== "great_wall_dog" && rule !== "chemistry") : extras;
+  if (game.vet_line_edge) secondary.push("vet_line");
   if (primary && game.travel?.direction === "west") secondary.push("jet_lag");
+  const stayAway = primary ? "" : '<span class="badge stay-away-badge">STAY AWAY</span>';
   return `<header class="slate-strategy${stampede ? " slate-strategy-stampede" : primary ? "" : " slate-strategy-pass"}">
     <h3>${strategyTrigger(family, true, role(family))}</h3>
-    ${!primary ? '<span class="badge stay-away-badge">STAY AWAY</span>'
-      : secondary.length ? `<span class="slate-strategy-extras"><span aria-hidden="true">+</span>${secondary.map((rule) => strategyTrigger(rule, false, role(rule))).join("")}</span>` : ""}
+    ${secondary.length ? `<span class="slate-strategy-extras"><span aria-hidden="true">+</span>${secondary.map((rule) => strategyTrigger(rule, rule === "vet_line", role(rule))).join("")}${stayAway}</span>` : stayAway}
     <div class="strategy-tip" role="tooltip" hidden></div>
   </header>`;
 }
@@ -315,7 +320,7 @@ function showStrategyTip(trigger, pinned = false) {
   if (!trigger) return;
   const tip = trigger.closest(".slate-strategy").querySelector(".strategy-tip");
   const rule = trigger.dataset.rule;
-  tip.textContent = `${strategies[rule] || jetLagBonus}: ${byId(`meaning-${rule}`).textContent}`;
+  tip.textContent = `${strategies[rule] || contextLabels[rule]}: ${byId(`meaning-${rule}`).textContent}`;
   tip.hidden = false;
   trigger.setAttribute("aria-expanded", "true");
 }

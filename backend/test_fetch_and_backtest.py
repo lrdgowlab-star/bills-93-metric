@@ -19,6 +19,18 @@ def game(week, home_score="24", away_score="17"):
 
 
 class LineTests(unittest.TestCase):
+    def test_young_snap_share_excludes_current_and_later_games(self):
+        games = [game(1), game(2), game(3, "", "")]
+        young = {("game1", "BUF"): (0, 20), ("game2", "BUF"): (15, 30), ("game3", "BUF"): (10, 10)}
+        first, second, pending = model.score_games(games, {}, {}, {}, young_snaps=young)
+        self.assertIsNone(first["home_young_oline_snap_share"])
+        self.assertEqual(second["home_young_oline_snap_share"], 0)
+        self.assertEqual(pending["home_young_oline_snap_share"], 0.3)
+        self.assertIsNone(pending["home_young_oline_snaps"])
+        self.assertIsNone(pending["away_young_oline_snap_share"])
+        self.assertEqual(model.young_snap_share([(20, 20)] + [(0, 20)] * 4), 0)
+        self.assertIsNone(model.young_snap_share([(0, 20), None]))
+
     def test_injury_transfers_to_same_position_backup(self):
         players = {
             i: player(i, p, weight=w) for i, p, w in

@@ -7,7 +7,7 @@ from decimal import Decimal, ROUND_HALF_UP
 STAKE_CENTS = 10_000
 GREAT_WALL = 10
 MARKETS = ("moneyline", "ats")
-STRATEGIES = ("all", "great_wall_dog", "chemistry_dog", "chemistry", "buffalo_stampede", "trench_bullies_fav")
+STRATEGIES = ("all", "great_wall_dog", "chemistry_dog", "chemistry", "buffalo_stampede", "trench_bullies_fav", "vet_line_dog")
 TRAVEL_STRATEGIES = ("home", "line", "line_dog", "chemistry", "chemistry_dog")
 TRAVEL_COHORTS = {
     "west3": "East → West (3 zones)",
@@ -80,6 +80,9 @@ def enrich(row, game):
     other_side = "away" if pick_side == "home" else "home"
     opp = game.get(f"{other_side}_chemistry")
     chemistry_edge = own is not None and opp is not None and own > opp
+    own_young = game.get(f"{pick_side}_young_oline_snap_share")
+    opp_young = game.get(f"{other_side}_young_oline_snap_share")
+    vet_line_edge = own_young is not None and opp_young is not None and own_young < opp_young
     for side, sign in (("home", 1), ("away", -1)):
         other = "away" if side == "home" else "home"
         price = ml_odds[side]
@@ -101,8 +104,10 @@ def enrich(row, game):
             "chemistry": chemistry_edge,
             "trench_bullies_fav": favorite and chemistry_edge,
             "buffalo_stampede": great_wall and chemistry_edge,
+            "vet_line_dog": dog and vet_line_edge,
         }
-    return {"travel": travel_flag(row), "betting": bets, "signals": signals, "pick_side": pick_side}
+    return {"travel": travel_flag(row), "betting": bets, "signals": signals,
+            "pick_side": pick_side, "vet_line_edge": vet_line_edge}
 
 
 def stats(tickets):

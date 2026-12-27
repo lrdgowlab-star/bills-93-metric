@@ -2,6 +2,7 @@
 
 import json
 import math
+from collections import defaultdict
 from datetime import datetime, timezone
 from threading import Lock
 from time import monotonic
@@ -10,10 +11,10 @@ from zoneinfo import ZoneInfo
 
 if __package__:
     from .bankroll import enrich
-    from .fetch_and_backtest import compare, spread_outcome
+    from .fetch_and_backtest import compare, spread_outcome, young_snap_share
 else:
     from bankroll import enrich
-    from fetch_and_backtest import compare, spread_outcome
+    from fetch_and_backtest import compare, spread_outcome, young_snap_share
 
 
 SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
@@ -101,6 +102,7 @@ def schedule_event(event, now):
 
 def team_snapshots(seasons, before):
     latest = {}
+    snap_history = defaultdict(list)
     for season in seasons:
         for week in season["weeks"]:
             for game in week["games"]:
@@ -111,13 +113,19 @@ def team_snapshots(seasons, before):
                     continue
                 for side in ("home", "away"):
                     team = game[f"{side}_team"]
+                    snap_history[team].append((stamp, game["season"], game.get(f"{side}_young_oline_snaps")))
                     line = game[f"{side}_line"]
                     if line and line[VARIANT] and (team not in latest or stamp > latest[team][0]):
                         latest[team] = stamp, game["season"], line, game[f"{side}_chemistry"]
-    return latest
+    young_shares = {}
+    for team, history in snap_history.items():
+        year = max(row[1] for row in history)
+        counts = [row[2] for row in sorted(history, key=lambda row: row[0]) if row[1] == year]
+        young_shares[team] = young_snap_share(counts)
+    return latest, young_shares
 
 
-def project(row, start, snapshots):
+def project(row, start, snapshots, young_shares):
     game = {key: row[key] for key in ("home_team", "away_team", "game_id", "gameday", "season", "week", "game_type")}
     game.update(result="pending", kickoff=start.isoformat())
     for side in ("home", "away"):
@@ -125,6 +133,7 @@ def project(row, start, snapshots):
         game[f"{side}_line"] = {VARIANT: {"grade": line[VARIANT]["grade"]}} if line else None
         game[f"{side}_chemistry"] = chemistry
         game[f"{side}_grade_season"] = year
+        game[f"{side}_young_oline_snap_share"] = young_shares.get(row[f"{side}_team"])
     home, away = row["home_team"], row["away_team"]
     game["predictions"] = {VARIANT: compare(
         {"team": home, **game["home_line"]} if game["home_line"] else None,
@@ -153,9 +162,10 @@ def slate(bundle, events, unavailable, updated_at, now=None):
         if any((row["home_moneyline"] and row["away_moneyline"]) or
                (row["spread_line"] is not None and (row["home_spread_odds"] or row["away_spread_odds"]))
                for _, row in current):
-            snapshots = team_snapshots(seasons, now)
+            snapshots, young_shares = team_snapshots(seasons, now)
             return {"mode": "live", "season": first["season"], "week": first["week"],
-                    "updated_at": updated_at, "games": [project(row, start, snapshots) for start, row in current]}
+                    "updated_at": updated_at,
+                    "games": [project(row, start, snapshots, young_shares) for start, row in current]}
     for season in reversed(seasons):
         for week in reversed(season["weeks"]):
             if any(game["result"] != "pending" for game in week["games"]):

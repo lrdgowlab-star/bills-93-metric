@@ -93,6 +93,7 @@ class APITests(unittest.TestCase):
     def test_upcoming_live_uses_espn_prices_and_latest_line(self):
         game = {"result": "final", "kickoff": "2098-12-26T18:00:00+00:00", "season": 2098,
                 "home_team": "LA", "away_team": "BUF", "home_chemistry": 8, "away_chemistry": 4,
+                "home_young_oline_snaps": (18, 200), "away_young_oline_snaps": (42, 200),
                 "home_line": {"size_and_injury": {"grade": 70}},
                 "away_line": {"size_and_injury": {"grade": 55}}}
         self.bundle.write_text(json.dumps({"seasons": [
@@ -129,6 +130,9 @@ class APITests(unittest.TestCase):
         self.assertTrue(projected["signals"]["moneyline"]["chemistry_dog"])
         self.assertTrue(projected["signals"]["moneyline"]["buffalo_stampede"])
         self.assertTrue(projected["signals"]["ats"]["buffalo_stampede"])
+        self.assertTrue(projected["vet_line_edge"])
+        self.assertEqual(projected["home_young_oline_snap_share"], 0.09)
+        self.assertTrue(projected["signals"]["ats"]["vet_line_dog"])
         favorite = json.loads(favorite_body)["games"][0]
         self.assertTrue(favorite["signals"]["moneyline"]["trench_bullies_fav"])
         self.assertFalse(favorite["signals"]["ats"]["trench_bullies_fav"])

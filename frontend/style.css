@@ -63,6 +63,7 @@ h2 { color: var(--bills-royal); font-size: 1.25rem; line-height: 1.24; letter-sp
 .strategy-icon-chemistry { color: var(--bills-red); }
 .strategy-icon-all { color: var(--muted); }
 .strategy-icon-jet_lag { color: #5b3ba5; }
+.strategy-icon-vet_line { color: var(--bills-royal); }
 .slate-strategy { position: relative; display: flex; align-items: center; justify-content: space-between; gap: .35rem; margin-bottom: .2rem; padding: .15rem .4rem; border-radius: .35rem; background: var(--inset); }
 .slate-strategy-stampede { background: #e6eefc; border-left: 3px solid var(--bills-red); }
 .strategy-trigger, .slate-strategy-extras, [data-strategy-icon] { display: inline-flex; align-items: center; gap: .35rem; }
@@ -72,6 +73,7 @@ h2 { color: var(--bills-royal); font-size: 1.25rem; line-height: 1.24; letter-sp
 .strategy-tip { position: absolute; inset: 100% 0 auto; z-index: 1; padding: .45rem .6rem; border: 1px solid var(--bills-blue); border-radius: .4rem; background: var(--card); color: var(--ink); font-size: .81rem; box-shadow: 0 .25rem .65rem #0b1b3626; }
 .slate-strategy-extras { flex: none; color: var(--muted); gap: .25rem; line-height: 1; }
 .slate-strategy-extras .strategy-icon { width: 20px; height: 20px; }
+.slate-strategy-extras [data-rule="vet_line"] { color: var(--bills-royal); font-size: .7rem; font-weight: 750; white-space: nowrap; }
 .slate-strategy .strategy-role { padding: .12rem .28rem; color: var(--bills-red); background: #fff3f5; border-color: #f0bec8; font-size: .65rem; font-weight: 800; line-height: 1.2; }
 .slate-strategy-pass h3 { color: var(--muted); }
 .slate-strategy .stay-away-badge { white-space: nowrap; font-size: .65rem; font-weight: 750; }
