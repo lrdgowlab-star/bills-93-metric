@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#00338D">
+  <title>The ’93 Bills Metric</title>
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="masthead wrap">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="M3 7h18M3 12h18M3 17h18M8 7v5m8 0v5M4 7v10m16-10v10"/>
+        </svg>
+      </span>
+      <div><p class="eyebrow">NFL LINE LAB</p><h1>The ’93 Bills Metric</h1></div>
+    </div>
+    <button class="refresh" id="refresh" type="button">
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M20 5v6h-6m5.5 0A8 8 0 1 0 20 15"/>
+      </svg>
+      Refresh
+    </button>
+  </header>
+
+  <main class="wrap" id="main">
+    <p id="status" role="status">Loading the dashboard…</p>
+    <section id="this-week" aria-labelledby="slate-title" hidden>
+      <article class="panel hero">
+        <p class="eyebrow">WEEKLY PICKS</p>
+        <h2 id="slate-title">This Week</h2>
+        <p id="slate-banner" role="status">Checking the ESPN scoreboard…</p>
+        <p id="slate-note" class="muted fine"></p>
+        <button type="button" class="refresh" id="refresh-slate">Refresh Live Slate</button>
+      </article>
+      <div class="selectors" id="preview-selectors" hidden>
+        <label>Preview season<select id="preview-season"></select></label>
+        <label>Preview week<select id="preview-week"></select></label>
+      </div>
+      <section class="slate-group" aria-labelledby="play-title">
+        <h3 id="play-title">Play These Games</h3>
+        <div id="play-list" class="card-list"></div>
+      </section>
+      <details class="panel methodology" id="pass-group">
+        <summary id="pass-title">Stay Away</summary>
+        <div id="pass-list" class="card-list"></div>
+      </details>
+      <section class="panel strategy-legend" aria-labelledby="strategy-legend-title">
+        <h3 id="strategy-legend-title">Strategy Legend</h3>
+        <div id="legend-years" class="muted fine"></div>
+        <dl>
+          <div><dt data-strategy-icon="buffalo_stampede">Buffalo Stampede</dt><dd id="meaning-buffalo_stampede">An underdog with a 10+ point O-Line advantage and strictly better chemistry.</dd><dd id="legend-results-buffalo_stampede" class="legend-results"></dd></div>
+          <div><dt data-strategy-icon="great_wall_dog">Great Wall Underdog</dt><dd id="meaning-great_wall_dog">An underdog with an O-Line grade at least 10 points higher.</dd><dd id="legend-results-great_wall_dog" class="legend-results"></dd></div>
+          <div><dt data-strategy-icon="chemistry">Trench Bullies</dt><dd id="meaning-chemistry">Higher O-Line grade and strictly better chemistry. DOG means underdog; FAV means favorite. The label can differ by market.</dd><dd id="legend-results-chemistry" class="legend-results"></dd></div>
+          <div><dt data-strategy-icon="all">Pure Beef</dt><dd id="meaning-all">Pick the higher O-Line grade, no other filters.</dd><dd id="legend-results-all" class="legend-results"></dd></div>
+          <div><dt data-strategy-icon="jet_lag">Jet-Lag Bonus</dt><dd id="meaning-jet_lag">The visitor heads west across 2+ time zones.</dd></div>
+        </dl>
+        <p class="muted fine">Top Pick marks the available option with the highest backtested ROI for this game's qualifying rules.</p>
+      </section>
+      <details class="panel methodology math-guide">
+        <summary>How the Math Works</summary>
+        <h3>The ’93 Bills Metric: Great Wall Grade</h3>
+        <p>We project two tackle and two guard slots, with backups sharing the work and centers graded separately. Each lineman's projected snap share starts from his usage over up to four previous team games. Injury reports reduce that baseline: Out = 0%, Doubtful = 25%, Questionable = 75%. Healthy backups at the same position fill vacancies first, ranked by prior usage.</p>
+        <p>We take the snap-weighted average height and weight of that rotation. Height (72–80 inches) and weight (280–360 lb) are each scaled to 0–100 and capped at those limits. The grade is the average of the two scores. It measures projected size, not blocking ability or win probability.</p>
+        <p>We never use the game being predicted to set its snap weights. Timestamped injury reports must predate kickoff; the 2025 archive lacks injury timestamps, so we can't independently verify that timing.</p>
+        <h3>O-Line Chemistry</h3>
+        <p>Take the four non-center snap leaders from each of a team's last three games. Count the names shared between games 1 and 2, then between games 2 and 3. Add the counts and divide by 8: overlaps of 3 and 4 give 7/8, or 87.5%. If any of the three groups is missing, chemistry is unavailable. It tracks familiar players, not who lined up next to whom.</p>
+        <h3>Bankroll &amp; Odds Math</h3>
+        <p>The 2021–2025 backtest covers 1,424 games; only qualifying picks with prices count as bets. We stake $100 each time at the archived moneyline or spread price. A win at +145 nets $145; a win at −110 nets $90.91. A loss costs $100. A push refunds the stake.</p>
+        <p>Win rate = wins ÷ (wins + losses). ROI = net profit ÷ total stakes, including pushes. Those are historical strategy results, not the odds of winning a specific game.</p>
+      </details>
+    </section>
+
+    <section id="backtest" aria-label="Backtest and Bankroll" hidden>
+      <div class="view-title">
+        <p class="eyebrow" id="coverage"></p>
+        <h2>Strategy Rankings</h2>
+        <p class="muted fine">Net profit on $100 per bet. Tap a strategy to see each season.</p>
+      </div>
+      <section aria-label="Ranked strategies">
+        <fieldset class="model-select">
+          <legend>Sort by</legend>
+          <label><input type="radio" name="strategy-sort" value="net_cents" checked><span>Most Profit ($)</span></label>
+          <label><input type="radio" name="strategy-sort" value="win_pct"><span>Highest Win %</span></label>
+        </fieldset>
+        <div id="strategy-list" class="card-list"></div>
+      </section>
+      <details class="panel methodology travel-panel">
+        <summary><span data-strategy-icon="jet_lag">Jet-Lag Bonus &amp; cross-country travel</span></summary>
+        <p>Each row bets the home team against the traveler. Travel is inferred from home time zones, not flight or sleep records.</p>
+        <div class="selectors"><label>Travel cohort<select id="travel-cohort">
+          <option value="west3">East → West · 3 zones</option>
+          <option value="west2plus">Westbound · 2+ zones</option>
+          <option value="east3">West → East · 3 zones</option>
+          <option value="east3_early">West → East · 1 p.m. ET</option>
+          <option value="west2plus_short_rest">Westbound · visitor less rest</option>
+        </select></label><label>Market<select id="travel-market">
+          <option value="moneyline">Moneyline</option><option value="ats">Against the Spread</option>
+        </select></label></div>
+        <div id="travel-list" class="stat-list"></div>
+      </details>
+
+      <details class="panel methodology">
+        <summary>How the backtest works</summary>
+        <p>Size grades use prior offensive snaps and available injury reports. Chemistry compares the four leading non-center linemen over the previous three games; 100% means the same four across all three. It does not measure left/right pairings.</p>
+        <p>Records are wins–losses–pushes. Pushes return the stake and do not count in win rate. ROI is net profit divided by all stakes. Odds and 2025 injury reports lack confirmed pregame capture times.</p>
+        <p>These are historical comparisons, not a forward test. Travel excludes neutral sites and uses nominal time zones. Source: <a href="https://github.com/nflverse/nflverse-data/releases">nflverse</a>.</p>
+      </details>
+    </section>
+
+    <section id="matchups" aria-labelledby="matchups-title" hidden>
+      <div class="view-title"><p class="eyebrow">GAME CENTER</p><h2 id="matchups-title">Matchups</h2><p class="muted">The projected lines, the pick, and what happened.</p></div>
+      <div class="selectors">
+        <label>Season<select id="match-season"></select></label>
+        <label>Week<select id="match-week"></select></label>
+      </div>
+      <p class="context-line muted" id="match-context"></p>
+      <div id="match-list" class="card-list"></div>
+    </section>
+
+    <section id="grades" aria-labelledby="grades-title" hidden>
+      <div class="view-title"><p class="eyebrow">THE BIG BOARD</p><h2 id="grades-title">O-Line Grades</h2><p class="muted">Regular-season size and chemistry averages.</p></div>
+      <div class="selectors">
+        <label>Season<select id="grade-season"></select></label>
+        <label>Rank by<select id="grade-order"><option value="grade">O-Line Grade</option><option value="chemistry">Chemistry</option></select></label>
+      </div>
+      <p class="context-line muted">Injury-adjusted rankings. Tap a team to see its last graded regular-season rotation.</p>
+      <div id="grade-list" class="card-list"></div>
+    </section>
+    <footer class="app-footer">Go Bills. F those Cowboys. — Built in memory of Super Bowl XXVII &amp; XXVIII.</footer>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Main navigation">
+    <div class="wrap nav-inner">
+      <button type="button" data-view="this-week" aria-controls="this-week" aria-current="page">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM8 4v4m8-4v4M4 10h16m-12 5 2 2 5-5"/></svg>This Week
+      </button>
+      <button type="button" data-view="backtest" aria-controls="backtest">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19h16M6 15v-3m6 3V5m6 10V8"/></svg>Strategies
+      </button>
+      <button type="button" data-view="matchups" aria-controls="matchups">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h18v10H3zM12 7v10M7 10v4m10-4v4"/></svg>Matchups
+      </button>
+      <button type="button" data-view="grades" aria-controls="grades">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10m-10 6h10M4 6h2m-2 6h2m-2 6h2"/></svg>O-Line Grades
+      </button>
+    </div>
+  </nav>
+</body>
+</html>
