@@ -139,13 +139,17 @@ function renderRoiChart() {
     </tr>`).join("") || '<tr><td colspan="5">ROI chart data is unavailable.</td></tr>';
 }
 
-function roiRankBadge(top, game) {
-  if (!top || game.home_young_oline_snap_share == null || game.away_young_oline_snap_share == null) return "";
-  const rule = top.rule === "great_wall_dog" && !game.signals[top.market].buffalo_stampede
-    ? "great_wall_no_chemistry" : top.rule;
+function scenarioForBet(option, game) {
+  if (game.home_young_oline_snap_share == null || game.away_young_oline_snap_share == null) return null;
+  const rule = option.rule === "great_wall_dog" && !game.signals[option.market].buffalo_stampede
+    ? "great_wall_no_chemistry" : option.rule;
   const key = game.vet_line_edge ? "with_vet_line" : "without_vet_line";
-  const scenario = roiScenarios.find((row) => row.rule === rule && row.market === top.market && row.key === key);
-  if (scenario?.stats.roi_pct == null) return "";
+  const scenario = roiScenarios.find((row) => row.rule === rule && row.market === option.market && row.key === key);
+  return scenario?.stats.roi_pct == null ? null : scenario;
+}
+
+function roiRankBadge(scenario) {
+  if (!scenario) return "";
   const total = roiScenarios.length;
   return `<span class="badge roi-rank-badge" title="Ranked #${scenario.rank} of ${total} scenarios by ${seasons.length}-yr ROI">ROI #${scenario.rank} / ${total}</span>`;
 }
@@ -275,23 +279,33 @@ function spreadAngle({ ticket, rule, line }, stats, game) {
   return "No points given or taken";
 }
 
+function betLabel({ market, line }) {
+  return market === "ats" ? `Spread ${line ? american(line) : "PK"}` : "Moneyline";
+}
+
+function signedPct(value) {
+  return `${value > 0 ? "+" : ""}${pct(value)}`;
+}
+
+function roiLabel(value) {
+  return value == null ? "ROI unavailable" : `${signedPct(value)} ROI`;
+}
+
 function slateOption(team, option, game, showRule, topPick) {
   const { market, ticket, line, rule } = option;
   const stats = bankroll[rule][market];
   const latest = stats.by_season.at(-1);
-  const bet = market === "ats" ? `Spread ${line ? american(line) : "PK"}` : "Moneyline";
-  const roi = stats.roi_pct == null ? "" : ` (${stats.roi_pct > 0 ? "+" : ""}${pct(stats.roi_pct)} ROI)`;
   const vet = game.vet_line_edge ? stats.with_vet_line : null;
   const vetProof = vet ? `<p class="vet-line-proof fine"><strong>With Vet Line:</strong> ${vet.bets
     ? `${pct(vet.win_pct)}${vet.win_pct == null ? "" : " wins"} (${vet.roi_pct > 0 ? "+" : ""}${pct(vet.roi_pct)} ROI · ${vet.bets} ${vet.bets === 1 ? "bet" : "bets"})`
     : "No settled bets"}</p>` : "";
   return `<div class="recommendation${topPick ? " recommendation-top" : ""}">
-    <div class="pick-heading"><strong>Pick: Bet ${team} ${bet} (${american(ticket.odds)})</strong>
+    <div class="pick-heading"><strong>Pick: Bet ${team} ${betLabel(option)} (${american(ticket.odds)})</strong>
       ${topPick ? '<span class="badge top-pick-badge">TOP PICK</span>' : ""}</div>
     ${market === "ats" ? `<p class="market-angle fine">${spreadAngle(option, stats, game)}</p>` : ""}
     <div class="proof-badges">
-      <span class="badge">${showRule ? `${cohortLabels[rule]} · ` : ""}${stats.by_season.length}-Yr: <strong>${pct(stats.win_pct)}</strong>${roi}</span>
-      ${latest ? `<span class="badge">${latest.season}: <strong>${pct(latest.win_pct)}</strong></span>` : ""}
+      <span class="badge">${showRule ? `${cohortLabels[rule]} · ` : ""}${stats.by_season.length}-Yr: <strong>${pct(stats.win_pct)}</strong> (${roiLabel(stats.roi_pct)})</span>
+      ${latest ? `<span class="badge">${latest.season}: <strong>${pct(latest.win_pct)}</strong> (${roiLabel(latest.roi_pct)})</span>` : ""}
     </div>
     ${vetProof}
   </div>`;
@@ -323,7 +337,7 @@ function strategyHeader(primary, picks, game, top) {
   if (game.vet_line_edge) secondary.push("vet_line");
   if (primary && game.travel?.direction === "west") secondary.push("jet_lag");
   const stayAway = primary ? "" : '<span class="badge stay-away-badge">STAY AWAY</span>';
-  const rank = roiRankBadge(top, game);
+  const rank = roiRankBadge(top?.scenario);
   return `<header class="slate-strategy${stampede ? " slate-strategy-stampede" : primary ? "" : " slate-strategy-pass"}${rank ? " slate-strategy-ranked" : ""}">
     <h3>${strategyTrigger(family, true, role(family))}</h3>
     ${rank}
@@ -350,13 +364,10 @@ function showStrategyTip(trigger, pinned = false) {
   trigger.setAttribute("aria-expanded", "true");
 }
 
-function slateCard({ game, picks }) {
+function slateCard({ game, picks, top }) {
   const { pick, grade_gap: gap } = game.predictions[variant];
   const team = escapeHtml(pick);
   const travel = game.travel;
-  const top = picks.reduce((best, option) =>
-    historicalRoi(option.market, option.rule) > (best ? historicalRoi(best.market, best.rule) : -Infinity)
-      ? option : best, null);
   const stampede = picks.find(({ rules }) => rules.includes("buffalo_stampede"));
   const primary = stampede ? { ...stampede, rule: "buffalo_stampede" } : top ?? picks[0];
   const mixedRules = picks.some(({ rule }) => rule !== primary.rule);
@@ -369,6 +380,19 @@ function slateCard({ game, picks }) {
     ${picks.map((option) => slateOption(team, option, game, mixedRules, option === top)).join("")}` : `<p class="muted fine">${passReason(game)}</p>${forcedBet(game)}`}
     ${travel ? `<p class="context-line"><span class="badge signal">${travel.direction === "west" ? "East→West" : "West→East"}</span></p>` : ""}
   </article>`;
+}
+
+function renderTopBets(playing, live) {
+  const bets = playing.flatMap(({ game, picks }) =>
+    picks.filter(({ scenario }) => scenario).map((option) => ({ team: game.predictions[variant].pick, option })));
+  bets.sort((a, b) => a.option.scenario.rank - b.option.scenario.rank);
+  byId("top-bets-note").textContent = !bets.length ? "No qualifying bets with a matching ROI scenario."
+    : live ? "Ranked by historical scenario ROI." : "Archived slate preview · ranked by historical scenario ROI.";
+  byId("top-bets-list").innerHTML = bets.slice(0, 3).map(({ team, option }, index) => `
+    <li><span class="rank">#${index + 1}</span>
+      <strong>${escapeHtml(team)} ${betLabel(option)} (${american(option.ticket.odds)})</strong>
+      <span class="badge">ROI #${option.scenario.rank}/${roiScenarios.length} (${signedPct(option.scenario.stats.roi_pct)})</span></li>`).join("");
+  byId("top-bets-list").hidden = !bets.length;
 }
 
 function renderSlate() {
@@ -388,12 +412,20 @@ function renderSlate() {
   byId("slate-note").textContent = live
     ? `ESPN prices can change. ${archiveNote} Win rates come from backtests, not this game's odds.`
     : "These games are not open for betting. Win rates are backtest results for each rule and market, not odds of winning this game.";
-  const rows = games.map((game) => ({ game, picks: recommendations(game) }));
+  const rows = games.map((game) => {
+    const picks = recommendations(game).map((option) => ({ ...option, scenario: scenarioForBet(option, game) }));
+    const top = picks.reduce((best, option) =>
+      historicalRoi(option.market, option.rule) > (best ? historicalRoi(best.market, best.rule) : -Infinity)
+        ? option : best, null);
+    return { game, picks, top };
+  });
   const strength = (row) => new Set(row.picks.flatMap(({ rules }) => rules.map(strategyFamily))).size;
   const playing = rows.filter(({ picks }) => picks.length);
-  playing.sort((a, b) => strength(b) - strength(a) ||
+  const rank = (row) => row.top?.scenario?.rank ?? Infinity;
+  playing.sort((a, b) => rank(a) - rank(b) || strength(b) - strength(a) ||
     b.game.predictions[variant].grade_gap - a.game.predictions[variant].grade_gap);
   const passing = rows.filter(({ picks }) => !picks.length);
+  renderTopBets(playing, live);
   byId("play-title").textContent = `Play These Games (${playing.length})`;
   byId("play-list").innerHTML = playing.map(slateCard).join("") || '<p class="panel muted">No games meet the play rules on this slate.</p>';
   byId("pass-title").textContent = `Stay Away (${passing.length})`;
