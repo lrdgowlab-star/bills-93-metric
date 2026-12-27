@@ -124,6 +124,9 @@ function rankRoiScenarios() {
       const stats = bankroll[rule]?.[market]?.[key];
       return stats ? [{ rule, label, market, key, split, stats }] : [];
     })));
+  rows.filter(({ stats }) => stats.win_pct != null)
+    .sort((a, b) => b.stats.win_pct - a.stats.win_pct)
+    .forEach((row, index) => { row.winRank = index + 1; });
   rows.sort((a, b) => (b.stats.roi_pct ?? -Infinity) - (a.stats.roi_pct ?? -Infinity));
   return rows.map((row, index) => ({ ...row, rank: index + 1 }));
 }
@@ -148,10 +151,13 @@ function scenarioForBet(option, game) {
   return scenario?.stats.roi_pct == null ? null : scenario;
 }
 
-function roiRankBadge(scenario) {
+function scenarioRankBadges(scenario) {
   if (!scenario) return "";
   const total = roiScenarios.length;
-  return `<span class="badge roi-rank-badge" title="Ranked #${scenario.rank} of ${total} scenarios by ${seasons.length}-yr ROI">ROI #${scenario.rank} / ${total}</span>`;
+  return `<span class="slate-strategy-ranks">
+    <span class="badge roi-rank-badge" title="Ranked #${scenario.rank} of ${total} scenarios by ${seasons.length}-yr ROI">ROI #${scenario.rank} / ${total}</span>
+    ${scenario.winRank == null ? "" : `<span class="badge win-rank-badge" title="Ranked #${scenario.winRank} of ${total} scenarios by ${seasons.length}-yr win rate">Win #${scenario.winRank} / ${total}</span>`}
+  </span>`;
 }
 
 function renderBacktest() {
@@ -339,10 +345,10 @@ function strategyHeader(primary, picks, game, top) {
   if (game.vet_line_edge) secondary.push("vet_line");
   if (primary && game.travel?.direction === "west") secondary.push("jet_lag");
   const stayAway = primary ? "" : '<span class="badge stay-away-badge">STAY AWAY</span>';
-  const rank = roiRankBadge(top?.scenario);
-  return `<header class="slate-strategy${stampede ? " slate-strategy-stampede" : primary ? "" : " slate-strategy-pass"}${rank ? " slate-strategy-ranked" : ""}">
+  const ranks = scenarioRankBadges(top?.scenario);
+  return `<header class="slate-strategy${stampede ? " slate-strategy-stampede" : primary ? "" : " slate-strategy-pass"}${ranks ? " slate-strategy-ranked" : ""}">
     <h3>${strategyTrigger(family, true, role(family))}</h3>
-    ${rank}
+    ${ranks}
     ${secondary.length ? `<span class="slate-strategy-extras"><span aria-hidden="true">+</span>${secondary.map((rule) => strategyTrigger(rule, rule === "vet_line", role(rule))).join("")}${stayAway}</span>` : stayAway}
     <div class="strategy-tip" role="tooltip" hidden></div>
   </header>`;
