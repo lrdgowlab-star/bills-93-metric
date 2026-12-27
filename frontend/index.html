@@ -59,17 +59,17 @@
           <div><dt data-strategy-icon="great_wall_dog">Great Wall Underdog</dt><dd id="meaning-great_wall_dog">An underdog with an O-Line grade at least 10 points higher.</dd><dd id="legend-results-great_wall_dog" class="legend-results"></dd></div>
           <div><dt data-strategy-icon="chemistry">Trench Bullies</dt><dd id="meaning-chemistry">Higher O-Line grade and strictly better chemistry. DOG means underdog; FAV means favorite. The label can differ by market.</dd><dd id="legend-results-chemistry" class="legend-results"></dd></div>
           <div><dt data-strategy-icon="all">Pure Beef</dt><dd id="meaning-all">Pick the higher O-Line grade, no other filters.</dd><dd id="legend-results-all" class="legend-results"></dd></div>
-          <div><dt data-strategy-icon="vet_line">Vet Line</dt><dd id="meaning-vet_line">Our O-Line pick had a smaller share of tackle and guard snaps played by rookies or second-year players over up to four prior games. Context only.</dd><dd id="legend-results-vet_line" class="legend-results"></dd></div>
+          <div><dt data-strategy-icon="vet_line">Vet Line</dt><dd id="meaning-vet_line">Our pick had a smaller share of tackle and guard snaps played by rookies or second-year players over up to four prior games. It doesn't change the pick.</dd><dd id="legend-results-vet_line" class="legend-results"></dd></div>
           <div><dt data-strategy-icon="jet_lag">Jet-Lag Bonus</dt><dd id="meaning-jet_lag">The visitor heads west across 2+ time zones.</dd></div>
         </dl>
         <p class="muted fine">Top Pick marks the available option with the highest backtested ROI for this game's qualifying rules.</p>
       </section>
-      <details class="panel methodology win-rate-chart">
-        <summary>Full Win-Rate Chart (With vs. Without Vet Line)</summary>
-        <p id="win-rate-chart-note">No Vet Line means both teams’ snap shares were known but the pick had no Vet Line edge. Great Wall rows exclude Buffalo Stampede (no chemistry edge). Win rates exclude pushes.</p>
-        <table aria-label="Historical strategy win-rate ranking" aria-describedby="win-rate-chart-note">
-          <thead><tr><th scope="col">Rank</th><th scope="col">Strategy</th><th scope="col">Win %</th><th scope="col">W–L–P</th><th scope="col">ROI</th></tr></thead>
-          <tbody id="win-rate-chart-rows"></tbody>
+      <details class="panel methodology roi-chart">
+        <summary>Full ROI Chart (With vs. Without Vet Line)</summary>
+        <p id="roi-chart-note">No Vet Line means both teams’ snap shares were known but the pick had no Vet Line edge. Great Wall rows exclude Buffalo Stampede (no chemistry edge). Win rates exclude pushes.</p>
+        <table aria-label="Historical strategy ROI ranking" aria-describedby="roi-chart-note">
+          <thead><tr><th scope="col">Rank</th><th scope="col">Strategy</th><th scope="col" aria-sort="descending">ROI %</th><th scope="col">Win %</th><th scope="col">W–L–P</th></tr></thead>
+          <tbody id="roi-chart-rows"></tbody>
         </table>
       </details>
       <details class="panel methodology math-guide">

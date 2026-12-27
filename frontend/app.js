@@ -118,12 +118,17 @@ function renderStrategyLegend() {
       ["trench_bullies_fav", "ats", "FAV"], ["trench_bullies_fav", "moneyline", "FAV"],
     ],
     all: [["all", "moneyline"]],
-    vet_line: [["vet_line_dog", "ats", "DOG"]],
+    vet_line: [
+      ["vet_line_dog", "ats", "DOG"],
+      ["buffalo_stampede", "ats", "Stampede + Vet Line", "with_vet_line"],
+      ["chemistry_dog", "ats", "Trench Bullies DOG + Vet Line", "with_vet_line"],
+    ],
   };
   byId("legend-years").textContent = `${seasons[0].season}–${seasons.at(-1).season} backtest · wins–losses–pushes`;
   for (const [rule, entries] of Object.entries(rows)) {
-    byId(`legend-results-${rule}`).innerHTML = entries.map(([cohort, market, label]) => {
-      const stats = bankroll[cohort]?.[market];
+    byId(`legend-results-${rule}`).innerHTML = entries.map(([cohort, market, label, split]) => {
+      const summary = bankroll[cohort]?.[market];
+      const stats = split ? summary?.[split] : summary;
       if (!stats) return "";
       const win = stats.win_pct == null ? "—" : `${decimal(stats.win_pct)}% wins`;
       const roi = stats.roi_pct == null ? "— ROI" : `${stats.roi_pct > 0 ? "+" : ""}${decimal(stats.roi_pct)}% ROI`;
@@ -132,7 +137,7 @@ function renderStrategyLegend() {
   }
 }
 
-function renderWinRateChart() {
+function renderRoiChart() {
   const labels = {
     buffalo_stampede: cohortLabels.buffalo_stampede,
     great_wall_no_chemistry: cohortLabels.great_wall_dog,
@@ -146,15 +151,15 @@ function renderWinRateChart() {
       const stats = bankroll[rule]?.[market]?.[key];
       return stats ? [{ label, market, split, stats }] : [];
     })));
-  rows.sort((a, b) => (b.stats.win_pct ?? -Infinity) - (a.stats.win_pct ?? -Infinity));
-  byId("win-rate-chart-rows").innerHTML = rows.map(({ label, market, split, stats }, index) => `
+  rows.sort((a, b) => (b.stats.roi_pct ?? -Infinity) - (a.stats.roi_pct ?? -Infinity));
+  byId("roi-chart-rows").innerHTML = rows.map(({ label, market, split, stats }, index) => `
     <tr>
       <td>#${index + 1}</td>
       <th scope="row">${label}<small>${marketPills[market]} · ${split}</small></th>
-      <td><strong>${pct(stats.win_pct)}</strong></td>
+      <td class="${tone(stats.roi_pct)}"><strong>${stats.roi_pct > 0 ? "+" : ""}${pct(stats.roi_pct)}</strong></td>
+      <td>${pct(stats.win_pct)}</td>
       <td>${record(stats)}</td>
-      <td class="${tone(stats.roi_pct)}">${stats.roi_pct > 0 ? "+" : ""}${pct(stats.roi_pct)}</td>
-    </tr>`).join("") || '<tr><td colspan="5">Win-rate chart data is unavailable.</td></tr>';
+    </tr>`).join("") || '<tr><td colspan="5">ROI chart data is unavailable.</td></tr>';
 }
 
 function renderBacktest() {
@@ -623,7 +628,7 @@ async function load() {
   refreshWeeks("preview");
   renderBacktest();
   renderStrategyLegend();
-  renderWinRateChart();
+  renderRoiChart();
   renderTravel();
   renderMatchups();
   renderGrades();
