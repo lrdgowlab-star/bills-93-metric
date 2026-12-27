@@ -66,6 +66,9 @@ h2 { color: var(--bills-royal); font-size: 1.25rem; line-height: 1.24; letter-sp
 .strategy-icon-vet_line { color: var(--bills-royal); }
 .slate-strategy { position: relative; display: flex; align-items: center; justify-content: space-between; gap: .35rem; margin-bottom: .2rem; padding: .15rem .4rem; border-radius: .35rem; background: var(--inset); }
 .slate-strategy-stampede { background: #e6eefc; border-left: 3px solid var(--bills-red); }
+.slate-strategy-ranked { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+.slate-strategy-ranked .slate-strategy-extras { grid-column: 1 / -1; justify-self: end; }
+.slate-strategy .roi-rank-badge { color: var(--bills-royal); white-space: nowrap; font-size: .65rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 .strategy-trigger, .slate-strategy-extras, [data-strategy-icon] { display: inline-flex; align-items: center; gap: .35rem; }
 .slate-strategy h3 { margin: 0; color: var(--bills-royal); font-size: .78rem; font-weight: 850; line-height: 1.1; letter-spacing: .04em; text-transform: uppercase; }
 .strategy-trigger { justify-content: center; min-width: 24px; min-height: 24px; padding: 0; border: 0; border-radius: .25rem; background: transparent; color: inherit; text-align: left; font: inherit; letter-spacing: inherit; text-transform: inherit; }
@@ -98,9 +101,6 @@ h2 { color: var(--bills-royal); font-size: 1.25rem; line-height: 1.24; letter-sp
 .strategy-legend dl { display: grid; gap: .55rem; margin-top: .45rem; }
 .strategy-legend dt { color: var(--bills-royal); font-size: .88rem; font-weight: 750; }
 .strategy-legend dd { color: var(--muted); font-size: .81rem; }
-.strategy-legend .legend-results { display: grid; gap: .15rem; margin-top: .22rem; color: var(--ink); font-size: .76rem; font-variant-numeric: tabular-nums; }
-.legend-results strong { color: var(--bills-royal); }
-.strategy-legend p { margin-top: .65rem; }
 dt { font-size: .77rem; color: var(--muted); }
 .model-select { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; min-width: 0; margin: 0 0 .75rem; padding: 0; border: 0; }
 .model-select legend { font-size: .83rem; font-weight: 700; margin-bottom: .3rem; }

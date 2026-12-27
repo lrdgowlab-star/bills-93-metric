@@ -46,6 +46,7 @@ let view = "this-week";
 let slate;
 let staticHosting = false;
 let bankroll;
+let roiScenarios = [];
 let travelBacktest;
 let chemistryMax;
 const variant = "size_and_injury";
@@ -109,35 +110,7 @@ function strategyIcon(rule) {
   return `<svg class="strategy-icon strategy-icon-${rule}" viewBox="0 0 24 24" aria-hidden="true">${strategyArt[rule]}</svg>`;
 }
 
-function renderStrategyLegend() {
-  const rows = {
-    buffalo_stampede: [["buffalo_stampede", "ats"], ["buffalo_stampede", "moneyline"]],
-    great_wall_dog: [["great_wall_dog", "moneyline"], ["great_wall_dog", "ats"]],
-    chemistry: [
-      ["chemistry_dog", "ats", "DOG"], ["chemistry_dog", "moneyline", "DOG"],
-      ["trench_bullies_fav", "ats", "FAV"], ["trench_bullies_fav", "moneyline", "FAV"],
-    ],
-    all: [["all", "moneyline"]],
-    vet_line: [
-      ["vet_line_dog", "ats", "DOG"],
-      ["buffalo_stampede", "ats", "Stampede + Vet Line", "with_vet_line"],
-      ["chemistry_dog", "ats", "Trench Bullies DOG + Vet Line", "with_vet_line"],
-    ],
-  };
-  byId("legend-years").textContent = `${seasons[0].season}–${seasons.at(-1).season} backtest · wins–losses–pushes`;
-  for (const [rule, entries] of Object.entries(rows)) {
-    byId(`legend-results-${rule}`).innerHTML = entries.map(([cohort, market, label, split]) => {
-      const summary = bankroll[cohort]?.[market];
-      const stats = split ? summary?.[split] : summary;
-      if (!stats) return "";
-      const win = stats.win_pct == null ? "—" : `${decimal(stats.win_pct)}% wins`;
-      const roi = stats.roi_pct == null ? "— ROI" : `${stats.roi_pct > 0 ? "+" : ""}${decimal(stats.roi_pct)}% ROI`;
-      return `<span><strong>${label ? `${label} ` : ""}${marketPills[market]}</strong> · ${record(stats)} · ${win} · ${roi}</span>`;
-    }).join("");
-  }
-}
-
-function renderRoiChart() {
+function rankRoiScenarios() {
   const labels = {
     buffalo_stampede: cohortLabels.buffalo_stampede,
     great_wall_no_chemistry: cohortLabels.great_wall_dog,
@@ -149,17 +122,32 @@ function renderRoiChart() {
   const rows = Object.entries(labels).flatMap(([rule, label]) =>
     Object.keys(markets).flatMap((market) => Object.entries(splits).flatMap(([key, split]) => {
       const stats = bankroll[rule]?.[market]?.[key];
-      return stats ? [{ label, market, split, stats }] : [];
+      return stats ? [{ rule, label, market, key, split, stats }] : [];
     })));
   rows.sort((a, b) => (b.stats.roi_pct ?? -Infinity) - (a.stats.roi_pct ?? -Infinity));
-  byId("roi-chart-rows").innerHTML = rows.map(({ label, market, split, stats }, index) => `
+  return rows.map((row, index) => ({ ...row, rank: index + 1 }));
+}
+
+function renderRoiChart() {
+  byId("roi-chart-rows").innerHTML = roiScenarios.map(({ rank, label, market, split, stats }) => `
     <tr>
-      <td>#${index + 1}</td>
+      <td>#${rank}</td>
       <th scope="row">${label}<small>${marketPills[market]} · ${split}</small></th>
       <td class="${tone(stats.roi_pct)}"><strong>${stats.roi_pct > 0 ? "+" : ""}${pct(stats.roi_pct)}</strong></td>
       <td>${pct(stats.win_pct)}</td>
       <td>${record(stats)}</td>
     </tr>`).join("") || '<tr><td colspan="5">ROI chart data is unavailable.</td></tr>';
+}
+
+function roiRankBadge(top, game) {
+  if (!top || game.home_young_oline_snap_share == null || game.away_young_oline_snap_share == null) return "";
+  const rule = top.rule === "great_wall_dog" && !game.signals[top.market].buffalo_stampede
+    ? "great_wall_no_chemistry" : top.rule;
+  const key = game.vet_line_edge ? "with_vet_line" : "without_vet_line";
+  const scenario = roiScenarios.find((row) => row.rule === rule && row.market === top.market && row.key === key);
+  if (scenario?.stats.roi_pct == null) return "";
+  const total = roiScenarios.length;
+  return `<span class="badge roi-rank-badge" title="Ranked #${scenario.rank} of ${total} scenarios by ${seasons.length}-yr ROI">ROI #${scenario.rank} / ${total}</span>`;
 }
 
 function renderBacktest() {
@@ -326,7 +314,7 @@ function strategyTrigger(rule, showName = false, role = "") {
   return `<button type="button" class="strategy-trigger" data-rule="${rule}" aria-expanded="false" aria-describedby="meaning-${rule}"${showName ? "" : ` aria-label="${label}${role ? ` (${role})` : ""}"`}>${strategyIcon(rule)}${showName ? label : ""}${role ? `<span class="badge strategy-role">${role}</span>` : ""}</button>`;
 }
 
-function strategyHeader(primary, picks, game) {
+function strategyHeader(primary, picks, game, top) {
   const family = primary ? strategyFamily(primary.rule) : "all";
   const role = (rule) => rule === "chemistry" ? marketRole(game, primary.market) : "";
   const extras = [...new Set(picks.flatMap(({ rules }) => rules.map(strategyFamily)))].filter((rule) => rule !== family);
@@ -335,8 +323,10 @@ function strategyHeader(primary, picks, game) {
   if (game.vet_line_edge) secondary.push("vet_line");
   if (primary && game.travel?.direction === "west") secondary.push("jet_lag");
   const stayAway = primary ? "" : '<span class="badge stay-away-badge">STAY AWAY</span>';
-  return `<header class="slate-strategy${stampede ? " slate-strategy-stampede" : primary ? "" : " slate-strategy-pass"}">
+  const rank = roiRankBadge(top, game);
+  return `<header class="slate-strategy${stampede ? " slate-strategy-stampede" : primary ? "" : " slate-strategy-pass"}${rank ? " slate-strategy-ranked" : ""}">
     <h3>${strategyTrigger(family, true, role(family))}</h3>
+    ${rank}
     ${secondary.length ? `<span class="slate-strategy-extras"><span aria-hidden="true">+</span>${secondary.map((rule) => strategyTrigger(rule, rule === "vet_line", role(rule))).join("")}${stayAway}</span>` : stayAway}
     <div class="strategy-tip" role="tooltip" hidden></div>
   </header>`;
@@ -372,7 +362,7 @@ function slateCard({ game, picks }) {
   const mixedRules = picks.some(({ rule }) => rule !== primary.rule);
   const betterChemistry = picks.some(({ rules }) => rules.some((rule) => strategyFamily(rule) === "chemistry"));
   return `<article class="panel slate-card">
-    ${strategyHeader(primary, picks, game)}
+    ${strategyHeader(primary, picks, game, top)}
     <time class="muted fine" datetime="${escapeHtml(game.gameday)}">${dateFormat.format(new Date(game.gameday + "T12:00:00Z"))}</time>
     <div class="match-sides">${slateSide(game, "away")}${slateSide(game, "home")}</div>
     ${picks.length ? `<p class="pick-why fine"><strong>Why ${team}:</strong> +${decimal(gap)} pt O-Line gap${betterChemistry ? " · better chemistry" : ""}.</p>
@@ -627,7 +617,7 @@ async function load() {
   refreshWeeks("match");
   refreshWeeks("preview");
   renderBacktest();
-  renderStrategyLegend();
+  roiScenarios = rankRoiScenarios();
   renderRoiChart();
   renderTravel();
   renderMatchups();
