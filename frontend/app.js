@@ -416,7 +416,7 @@ function renderTopBets(playing, live) {
   byId("top-bets-note").textContent = !bets.length ? "No qualifying bets with a matching ROI scenario."
     : live ? "Ranked by historical scenario ROI. Started games stay listed for review." : "Archived slate preview · ranked by historical scenario ROI.";
   byId("top-bets-list").innerHTML = bets.slice(0, 5).map(({ team, option, status }, index) => `
-    <li class="${roiTierClass(option.scenario.rank)}${status ? " game-closed" : ""}"><span class="rank">#${index + 1}</span>
+    <li class="${roiTierClass(option.scenario.rank)}"><span class="rank">#${index + 1}</span>
       <strong>${escapeHtml(team)} ${betLabel(option)} (${american(option.ticket.odds)})</strong>
       ${gameStatusBadge(status)}
       <span class="badge">ROI #${option.scenario.rank}/${roiScenarios.length} (${signedPct(option.scenario.stats.roi_pct)})</span></li>`).join("");
