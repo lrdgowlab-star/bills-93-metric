@@ -1,4 +1,5 @@
 import unittest
+from copy import deepcopy
 
 from backend import bankroll
 from backend.fetch_and_backtest import continuity, score_games
@@ -98,6 +99,30 @@ class BankrollTests(unittest.TestCase):
                 game["predictions"]["size_and_injury"] = {"pick": "LA", "grade_gap": gap}
                 game["away_chemistry"] = visiting_chemistry
                 self.assertFalse(bankroll.enrich(row, game)["signals"]["moneyline"]["buffalo_stampede"])
+
+    def test_vet_line_stacks_only_count_bets_in_both_cohorts(self):
+        row = fixture()
+        original = score_games([row], {}, {}, {})[0]
+        original["predictions"]["size_and_injury"] = {"pick": "LA", "grade_gap": 10}
+        original["home_chemistry"], original["away_chemistry"] = 8, 6
+        original["home_young_oline_snap_share"] = 0.10
+        games = []
+        for gap, opponent_share in ((10, 0.25), (10, 0.05), (10, None), (9, 0.25)):
+            game = deepcopy(original)
+            game["predictions"]["size_and_injury"]["grade_gap"] = gap
+            game["away_young_oline_snap_share"] = opponent_share
+            game.update(bankroll.enrich(row, game))
+            games.append(game)
+        book = bankroll.summarize(games, [2025])
+        stampede = book["buffalo_stampede"]["moneyline"]
+        self.assertEqual(stampede["bets"], 3)
+        self.assertEqual(stampede["with_vet_line"]["bets"], 1)
+        self.assertEqual(stampede["with_vet_line"]["net_cents"], 13_500)
+        self.assertEqual(book["chemistry_dog"]["moneyline"]["with_vet_line"]["bets"], 2)
+        self.assertEqual(book["chemistry"]["ats"]["with_vet_line"]["pushes"], 2)
+        empty = book["buffalo_stampede"]["ats"]["with_vet_line"]
+        self.assertEqual(empty["bets"], 0)
+        self.assertIsNone(empty["win_pct"])
 
     def test_favorite_requires_a_strict_market_favorite_and_chemistry_edge(self):
         for odds, spread, chemistry, expected in (

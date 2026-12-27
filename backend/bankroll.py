@@ -8,6 +8,7 @@ STAKE_CENTS = 10_000
 GREAT_WALL = 10
 MARKETS = ("moneyline", "ats")
 STRATEGIES = ("all", "great_wall_dog", "chemistry_dog", "chemistry", "buffalo_stampede", "trench_bullies_fav", "vet_line_dog")
+VET_LINE_STACKS = frozenset(("great_wall_dog", "chemistry_dog", "chemistry", "buffalo_stampede", "trench_bullies_fav"))
 TRAVEL_STRATEGIES = ("home", "line", "line_dog", "chemistry", "chemistry_dog")
 TRAVEL_COHORTS = {
     "west3": "East → West (3 zones)",
@@ -135,14 +136,17 @@ def season_stats(tickets, seasons):
 
 
 def summarize(games, seasons):
-    return {
-        key: {
-            market: season_stats(((g["season"], g["betting"][market][g["pick_side"]]) for g in games
-                                  if g["signals"][market][key]), seasons)
-            for market in MARKETS
-        }
-        for key in STRATEGIES
-    }
+    book = {key: {} for key in STRATEGIES}
+    for key, markets in book.items():
+        for market in MARKETS:
+            qualifying = [(g["season"], g["betting"][market][g["pick_side"]], g["vet_line_edge"])
+                          for g in games if g["signals"][market][key]]
+            summary = season_stats(((year, ticket) for year, ticket, _ in qualifying), seasons)
+            if key in VET_LINE_STACKS:
+                summary["with_vet_line"] = season_stats(
+                    ((year, ticket) for year, ticket, edge in qualifying if edge), seasons)
+            markets[market] = summary
+    return book
 
 
 def travel_cohorts(travel):

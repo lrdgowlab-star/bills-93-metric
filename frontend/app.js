@@ -263,6 +263,10 @@ function slateOption(team, option, game, showRule, topPick) {
   const latest = stats.by_season.at(-1);
   const bet = market === "ats" ? `Spread ${line ? american(line) : "PK"}` : "Moneyline";
   const roi = stats.roi_pct == null ? "" : ` (${stats.roi_pct > 0 ? "+" : ""}${pct(stats.roi_pct)} ROI)`;
+  const vet = game.vet_line_edge ? stats.with_vet_line : null;
+  const vetProof = vet ? `<p class="vet-line-proof fine"><strong>With Vet Line:</strong> ${vet.bets
+    ? `${pct(vet.win_pct)}${vet.win_pct == null ? "" : " wins"} (${vet.roi_pct > 0 ? "+" : ""}${pct(vet.roi_pct)} ROI · ${vet.bets} ${vet.bets === 1 ? "bet" : "bets"})`
+    : "No settled bets"}</p>` : "";
   return `<div class="recommendation${topPick ? " recommendation-top" : ""}">
     <div class="pick-heading"><strong>Pick: Bet ${team} ${bet} (${american(ticket.odds)})</strong>
       ${topPick ? '<span class="badge top-pick-badge">TOP PICK</span>' : ""}</div>
@@ -271,6 +275,7 @@ function slateOption(team, option, game, showRule, topPick) {
       <span class="badge">${showRule ? `${cohortLabels[rule]} · ` : ""}${stats.by_season.length}-Yr: <strong>${pct(stats.win_pct)}</strong>${roi}</span>
       ${latest ? `<span class="badge">${latest.season}: <strong>${pct(latest.win_pct)}</strong></span>` : ""}
     </div>
+    ${vetProof}
   </div>`;
 }
 

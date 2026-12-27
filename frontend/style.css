@@ -83,6 +83,7 @@ h2 { color: var(--bills-royal); font-size: 1.25rem; line-height: 1.24; letter-sp
 .proof-badges { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
 .proof-badges .badge { font-size: .75rem; font-variant-numeric: tabular-nums; }
 .proof-badges strong { color: var(--ink); }
+.vet-line-proof { margin-top: .35rem; color: var(--bills-royal); font-variant-numeric: tabular-nums; }
 .slate-side-label { color: var(--muted); font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .slate-card h4 { margin: 0; font-size: 1rem; }
 .slate-side-grades { display: flex; flex-wrap: wrap; gap: .1rem .45rem; margin-top: .25rem; color: var(--muted); font-size: .78rem; }
