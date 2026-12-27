@@ -155,8 +155,8 @@ function scenarioRankBadges(scenario) {
   if (!scenario) return "";
   const total = roiScenarios.length;
   return `<span class="slate-strategy-ranks">
-    <span class="badge roi-rank-badge" title="Ranked #${scenario.rank} of ${total} scenarios by ${seasons.length}-yr ROI">ROI #${scenario.rank} / ${total}</span>
-    ${scenario.winRank == null ? "" : `<span class="badge win-rank-badge" title="Ranked #${scenario.winRank} of ${total} scenarios by ${seasons.length}-yr win rate">Win #${scenario.winRank} / ${total}</span>`}
+    <span class="badge roi-rank-badge" title="Ranked #${scenario.rank} of ${total} scenarios by ${seasons.length}-yr ROI">ROI #${scenario.rank}/${total}</span>
+    ${scenario.winRank == null ? "" : `<span class="badge win-rank-badge" title="Ranked #${scenario.winRank} of ${total} scenarios by ${seasons.length}-yr win rate">Win #${scenario.winRank}/${total}</span>`}
   </span>`;
 }
 
@@ -295,7 +295,7 @@ function signedPct(value, digits) {
 
 function proofPill(label, period, stats) {
   const roi = stats.roi_pct == null ? "ROI unavailable" : `${signedPct(stats.roi_pct)} ROI`;
-  return `<span class="badge" title="${period}: ${pct(stats.win_pct)} win rate · ${roi}">${label}: <strong>${pct(stats.win_pct, 1)}</strong> (${signedPct(stats.roi_pct, 1)})</span>`;
+  return `<span class="badge" title="${period}: ${pct(stats.win_pct)} win rate · ${roi}">${label}: <strong>${pct(stats.win_pct, 1)}</strong> (${signedPct(stats.roi_pct, 1)} ROI)</span>`;
 }
 
 function slateOption(team, option, game, showRule, topPick) {
