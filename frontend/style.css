@@ -54,8 +54,13 @@ h2 { color: var(--bills-royal); font-size: 1.25rem; line-height: 1.24; letter-sp
 .top-bets { padding-block: .7rem; }
 .top-bets h3 { color: var(--bills-royal); font-size: .95rem; }
 .top-bets ol { margin: .45rem 0 0; padding: 0; list-style: none; }
-.top-bets li { display: flex; align-items: baseline; flex-wrap: wrap; gap: .18rem .45rem; padding-block: .3rem; border-top: 1px solid var(--line); font-size: .82rem; }
+.top-bets li { display: flex; align-items: baseline; flex-wrap: wrap; gap: .18rem .45rem; padding: .3rem .35rem; border: 1px solid var(--tier-border, var(--line)); border-radius: .35rem; background: var(--tier-bg, var(--card)); font-size: .82rem; }
+.top-bets li + li { margin-top: .2rem; }
 .top-bets .badge { margin-inline-start: auto; font-size: .72rem; font-variant-numeric: tabular-nums; }
+.roi-tier-prime { --tier-bg: #ecfdf5; --tier-border: #a7f3d0; }
+.roi-tier-solid { --tier-bg: #fff; }
+.roi-tier-lower { --tier-bg: #fef2f2; --tier-border: #fecaca; }
+.roi-tier-key, .methodology .roi-tier-key { color: var(--muted); font-size: .65rem; }
 .recommendation { background: var(--inset); border: 1px solid var(--line); border-left-width: 3px; border-radius: .45rem; padding: .5rem .65rem; }
 .recommendation + .recommendation { margin-top: .4rem; }
 .recommendation-top { background: #fff3f5; border-color: #f0bec8; border-left-color: var(--bills-red); }
@@ -135,8 +140,15 @@ dt { font-size: .77rem; color: var(--muted); }
 .methodology { padding-block: 0; }
 .methodology summary { min-height: 44px; padding-block: .65rem; font-weight: 700; }
 .methodology p { margin-bottom: .75rem; color: var(--muted); font-size: .86rem; }
+.math-guide ul { margin: 0 0 .75rem; padding-inline-start: 1.1rem; color: var(--muted); font-size: .86rem; }
+.research-log { color: var(--muted); font-size: .76rem; }
+.research-log summary { width: fit-content; padding-block: .35rem; cursor: pointer; text-decoration: underline; }
+.research-log ul { margin: .3rem 0 0; padding-inline-start: 1.1rem; }
+.research-log li + li { margin-top: .3rem; }
 .roi-chart table { width: 100%; border-collapse: collapse; margin-bottom: .5rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
 .roi-chart th, .roi-chart td { padding: .35rem .18rem; text-align: right; border-top: 1px solid var(--line); }
+.roi-chart tbody tr { background: var(--tier-bg, var(--card)); }
+.roi-chart tbody th, .roi-chart tbody td { border-color: var(--tier-border, var(--line)); }
 .roi-chart th:nth-child(2), .roi-chart th[scope="row"] { text-align: left; }
 .roi-chart td { white-space: nowrap; }
 .roi-chart small { display: block; color: var(--muted); font-size: .7rem; font-weight: 400; }

@@ -131,9 +131,13 @@ function rankRoiScenarios() {
   return rows.map((row, index) => ({ ...row, rank: index + 1 }));
 }
 
+function roiTierClass(rank) {
+  return rank <= 8 ? "roi-tier-prime" : rank <= 11 ? "roi-tier-solid" : "roi-tier-lower";
+}
+
 function renderRoiChart() {
   byId("roi-chart-rows").innerHTML = roiScenarios.map(({ rank, label, market, split, stats }) => `
-    <tr>
+    <tr class="${roiTierClass(rank)}">
       <td>#${rank}</td>
       <th scope="row">${label}<small>${marketPills[market]} · ${split}</small></th>
       <td class="${tone(stats.roi_pct)}"><strong>${stats.roi_pct > 0 ? "+" : ""}${pct(stats.roi_pct)}</strong></td>
@@ -399,7 +403,7 @@ function renderTopBets(playing, live) {
   byId("top-bets-note").textContent = !bets.length ? "No qualifying bets with a matching ROI scenario."
     : live ? "Ranked by historical scenario ROI." : "Archived slate preview · ranked by historical scenario ROI.";
   byId("top-bets-list").innerHTML = bets.slice(0, 5).map(({ team, option }, index) => `
-    <li><span class="rank">#${index + 1}</span>
+    <li class="${roiTierClass(option.scenario.rank)}"><span class="rank">#${index + 1}</span>
       <strong>${escapeHtml(team)} ${betLabel(option)} (${american(option.ticket.odds)})</strong>
       <span class="badge">ROI #${option.scenario.rank}/${roiScenarios.length} (${signedPct(option.scenario.stats.roi_pct)})</span></li>`).join("");
   byId("top-bets-list").hidden = !bets.length;

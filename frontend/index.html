@@ -46,6 +46,7 @@
       <section class="panel top-bets" aria-labelledby="top-bets-title">
         <h3 id="top-bets-title">Top Bets This Week</h3>
         <p id="top-bets-note" class="muted fine"></p>
+        <p class="roi-tier-key">Green: #1–#8 Prime · White: #9–#11 Solid · Red: #12+ Lower Tier</p>
         <ol id="top-bets-list" hidden></ol>
       </section>
       <section class="slate-group" aria-labelledby="play-title">
@@ -71,6 +72,7 @@
         <summary>Full ROI Chart (With vs. Without Vet Line)</summary>
         <p>Top Pick uses the overall ROI for each qualifying rule. Its ROI badge shows where the matching market and Vet Line split ranks in this chart.</p>
         <p id="roi-chart-note">No Vet Line means both teams’ snap shares were known but the pick had no Vet Line edge. Great Wall rows exclude Buffalo Stampede (no chemistry edge). Win rates exclude pushes.</p>
+        <p class="roi-tier-key">Green: #1–#8 Prime · White: #9–#11 Solid · Red: #12+ Lower Tier</p>
         <table aria-label="Historical strategy ROI ranking" aria-describedby="roi-chart-note">
           <thead><tr><th scope="col">Rank</th><th scope="col">Strategy</th><th scope="col" aria-sort="descending">ROI %</th><th scope="col">Win %</th><th scope="col">W–L–P</th></tr></thead>
           <tbody id="roi-chart-rows"></tbody>
@@ -87,6 +89,9 @@
         <h3>Bankroll &amp; Odds Math</h3>
         <p>The 2021–2025 backtest covers 1,424 games; only qualifying picks with prices count as bets. We stake $100 each time at the archived moneyline or spread price. A win at +145 nets $145; a win at −110 nets $90.91. A loss costs $100. A push refunds the stake.</p>
         <p>Win rate = wins ÷ (wins + losses). ROI = net profit ÷ total stakes, including pushes. Those are historical strategy results, not the odds of winning a specific game.</p>
+        <ul>
+          <li>In the 2021–2025 weekly Top 5 replay at $10 flat, using ranks from those same seasons, #1–#8 returned +11.2% ROI; #1–#11 made the most total profit (+$342), and #12 alone lost $52. These tiers are not betting cutoffs: in 2025, with ranks set using only 2021–2024 results, flat bets lost less than heavier ladders.</li>
+        </ul>
       </details>
     </section>
 
@@ -146,6 +151,19 @@
       <p class="context-line muted">Injury-adjusted rankings. Tap a team to see its last graded regular-season rotation.</p>
       <div id="grade-list" class="card-list"></div>
     </section>
+    <details class="research-log">
+      <summary>Research Log (What We Tested &amp; Cut)</summary>
+      <p>2021–2025 backtests, except for the 2025 staking check noted below.</p>
+      <ul>
+        <li><strong>D-Line Size (Trenches):</strong> Adding defensive size lowered straight-up accuracy from 55.1% to 51.7%, with 50.9% ATS accuracy. Cut.</li>
+        <li><strong>Mud Bowl (Cold/Wind):</strong> Lost $928 ATS (−2.5% ROI) and $2,564 (−25.6% ROI) on stricter weather underdogs. Cut.</li>
+        <li><strong>More Rest (Bye/Long Week):</strong> Rest-advantaged underdogs lost $2,319 ATS (−22.7% ROI, 0/5 profitable seasons). Cut.</li>
+        <li><strong>West → East Travel (including 1 p.m. ET):</strong> Betting against these travelers lost $1,357 ATS overall (−14.4% ROI). Cut; East → West stays as Jet-Lag Bonus context only.</li>
+        <li><strong>Post-Injury Penalty (Cody):</strong> Tested injury-history filters lost $2,216 to $3,324 ATS (−14.6% to −8.6% ROI). Cut.</li>
+        <li><strong>O-Line Unit Win % (Cody):</strong> Won 63.1% on the moneyline but lost $905 (−2.4% ROI) at archived prices. Cut.</li>
+        <li><strong>Heavier Bet Ladders:</strong> In 2025 with prior-season ranks, the $20–$25 top-stake plans lost $110–$162 vs. $74 at flat $10. No change to flat staking.</li>
+      </ul>
+    </details>
     <footer class="app-footer">Go Bills. F those Cowboys. — Built in memory of Super Bowl XXVII &amp; XXVIII.</footer>
   </main>
 
