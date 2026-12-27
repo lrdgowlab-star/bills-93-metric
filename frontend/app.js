@@ -131,8 +131,10 @@ function rankRoiScenarios() {
   return rows.map((row, index) => ({ ...row, rank: index + 1 }));
 }
 
+const playRoiCutoff = 11;
+
 function roiTierClass(rank) {
-  return rank <= 8 ? "roi-tier-prime" : rank <= 11 ? "roi-tier-solid" : "roi-tier-lower";
+  return rank <= 8 ? "roi-tier-prime" : rank <= playRoiCutoff ? "roi-tier-solid" : "roi-tier-lower";
 }
 
 function renderRoiChart() {
@@ -389,33 +391,35 @@ function gameStatusBadge(status, detail = "") {
   return status ? `<span class="badge game-status">${status}${detail ? ` · ${escapeHtml(detail)}` : ""}</span>` : "";
 }
 
-function slateCard({ game, picks, top }) {
+function slateCard({ game, picks, top }, pass) {
   const { pick, grade_gap: gap } = game.predictions[variant];
   const team = escapeHtml(pick);
   const travel = game.travel;
-  const stampede = picks.find(({ rules }) => rules.includes("buffalo_stampede"));
-  const primary = stampede ? { ...stampede, rule: "buffalo_stampede" } : top ?? picks[0];
-  const mixedRules = picks.some(({ rule }) => rule !== primary.rule);
+  const mixedRules = picks.some(({ rule }) => rule !== top?.rule);
   const betterChemistry = picks.some(({ rules }) => rules.some((rule) => strategyFamily(rule) === "chemistry"));
   const status = closedGameStatus(game);
   const detail = status === "LIVE" ? game.status_detail : "";
   return `<article class="panel slate-card${status ? " game-closed" : ""}">
-    ${strategyHeader(primary, picks, game, top)}
+    ${strategyHeader(pass ? null : top, pass ? [] : picks, game, top)}
     <div class="slate-date"><time class="muted fine" datetime="${escapeHtml(game.gameday)}">${dateFormat.format(new Date(game.gameday + "T12:00:00Z"))}</time>${gameStatusBadge(status, detail)}</div>
     <div class="match-sides">${slateSide(game, "away")}${slateSide(game, "home")}</div>
-    ${picks.length ? `<p class="pick-why fine"><strong>Why ${team}:</strong> +${decimal(gap)} pt O-Line gap${betterChemistry ? " · better chemistry" : ""}.</p>
-    ${picks.map((option) => slateOption(team, option, game, mixedRules, option === top)).join("")}` : `<p class="muted fine">${passReason(game)}</p>${forcedBet(game)}`}
+    ${pass || `<p class="pick-why fine"><strong>Why ${team}:</strong> +${decimal(gap)} pt O-Line gap${betterChemistry ? " · better chemistry" : ""}.</p>
+    ${picks.map((option) => slateOption(team, option, game, mixedRules, option === top)).join("")}`}
     ${travel ? `<p class="context-line"><span class="badge signal">${travel.direction === "west" ? "East→West" : "West→East"}</span></p>` : ""}
   </article>`;
 }
 
-function renderTopBets(playing, live) {
-  const bets = playing.flatMap(({ game, picks }) =>
+function renderTopBets(rows, live) {
+  const bets = rows.flatMap(({ game, picks }) =>
     picks.filter(({ scenario }) => scenario).map((option) => ({ team: game.predictions[variant].pick, option, status: closedGameStatus(game) })));
   bets.sort((a, b) => a.option.scenario.rank - b.option.scenario.rank);
+  const topFive = bets.slice(0, 5);
+  const reviewNote = topFive.some(({ option }) => option.scenario.rank > playRoiCutoff)
+    ? " Red picks are for review only." : "";
   byId("top-bets-note").textContent = !bets.length ? "No qualifying bets with a matching ROI scenario."
-    : live ? "Ranked by historical scenario ROI. Started games stay listed for review." : "Archived slate preview · ranked by historical scenario ROI.";
-  byId("top-bets-list").innerHTML = bets.slice(0, 5).map(({ team, option, status }, index) => `
+    : (live ? "Ranked by historical scenario ROI. Started games stay listed for review."
+      : "Archived slate preview · ranked by historical scenario ROI.") + reviewNote;
+  byId("top-bets-list").innerHTML = topFive.map(({ team, option, status }, index) => `
     <li class="${roiTierClass(option.scenario.rank)}"><span class="rank">#${index + 1}</span>
       <strong>${escapeHtml(team)} ${betLabel(option)} (${american(option.ticket.odds)})</strong>
       ${gameStatusBadge(status)}
@@ -443,21 +447,27 @@ function renderSlate() {
   const rows = games.map((game) => {
     const picks = recommendations(game).map((option) => ({ ...option, scenario: scenarioForBet(option, game) }));
     const top = picks.reduce((best, option) =>
-      historicalRoi(option.market, option.rule) > (best ? historicalRoi(best.market, best.rule) : -Infinity)
-        ? option : best, null);
+      (option.scenario?.rank ?? Infinity) < (best?.scenario.rank ?? Infinity) ? option : best, null);
     return { game, picks, top };
   });
   const strength = (row) => new Set(row.picks.flatMap(({ rules }) => rules.map(strategyFamily))).size;
-  const playing = rows.filter(({ picks }) => picks.length);
   const rank = (row) => row.top?.scenario?.rank ?? Infinity;
-  playing.sort((a, b) => rank(a) - rank(b) || strength(b) - strength(a) ||
+  const ranked = rows.filter(({ picks }) => picks.length).sort((a, b) => rank(a) - rank(b) || strength(b) - strength(a) ||
     b.game.predictions[variant].grade_gap - a.game.predictions[variant].grade_gap);
-  const passing = rows.filter(({ picks }) => !picks.length);
-  renderTopBets(playing, live);
+  const playing = ranked.filter((row) => rank(row) <= playRoiCutoff);
+  const passing = rows.filter((row) => rank(row) > playRoiCutoff);
+  renderTopBets(ranked, live);
   byId("play-title").textContent = `Play These Games (${playing.length})`;
-  byId("play-list").innerHTML = playing.map(slateCard).join("") || '<p class="panel muted">No games meet the play rules on this slate.</p>';
+  byId("play-list").innerHTML = playing.map((row) => slateCard({
+    ...row, picks: row.picks.filter(({ scenario }) => scenario && scenario.rank <= playRoiCutoff),
+  })).join("") || `<p class="panel muted">No picks meet the ROI #${playRoiCutoff} cutoff on this slate.</p>`;
   byId("pass-title").textContent = `Stay Away (${passing.length})`;
-  byId("pass-list").innerHTML = passing.map(slateCard).join("") || '<p class="muted fine">No games in this group.</p>';
+  byId("pass-list").innerHTML = passing.map((row) => {
+    if (!row.picks.length) return slateCard(row, `<p class="muted fine">${passReason(row.game)}</p>${forcedBet(row.game)}`);
+    const reason = row.top ? `Best qualifying bet is ROI #${rank(row)}/${roiScenarios.length} — past the #${playRoiCutoff} cutoff.`
+      : "No qualifying bet has a historical ROI rank.";
+    return slateCard(row, `<p class="muted fine">${reason}</p>`);
+  }).join("") || '<p class="muted fine">No games in this group.</p>';
 }
 
 async function loadSlate(refresh = false) {
