@@ -64,6 +64,14 @@
         </dl>
         <p class="muted fine">Top Pick marks the available option with the highest backtested ROI for this game's qualifying rules.</p>
       </section>
+      <details class="panel methodology win-rate-chart">
+        <summary>Full Win-Rate Chart (With vs. Without Vet Line)</summary>
+        <p id="win-rate-chart-note">No Vet Line means both teams’ snap shares were known but the pick had no Vet Line edge. Great Wall rows exclude Buffalo Stampede (no chemistry edge). Win rates exclude pushes.</p>
+        <table aria-label="Historical strategy win-rate ranking" aria-describedby="win-rate-chart-note">
+          <thead><tr><th scope="col">Rank</th><th scope="col">Strategy</th><th scope="col">Win %</th><th scope="col">W–L–P</th><th scope="col">ROI</th></tr></thead>
+          <tbody id="win-rate-chart-rows"></tbody>
+        </table>
+      </details>
       <details class="panel methodology math-guide">
         <summary>How the Math Works</summary>
         <h3>The ’93 Bills Metric: Great Wall Grade</h3>

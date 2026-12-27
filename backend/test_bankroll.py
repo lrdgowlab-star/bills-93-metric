@@ -107,10 +107,13 @@ class BankrollTests(unittest.TestCase):
         original["home_chemistry"], original["away_chemistry"] = 8, 6
         original["home_young_oline_snap_share"] = 0.10
         games = []
-        for gap, opponent_share in ((10, 0.25), (10, 0.05), (10, None), (9, 0.25)):
+        for gap, opponent_share, chemistry in (
+            (10, 0.25, 6), (10, 0.05, 6), (10, None, 6), (9, 0.25, 6), (10, 0.1, 8),
+        ):
             game = deepcopy(original)
             game["predictions"]["size_and_injury"]["grade_gap"] = gap
             game["away_young_oline_snap_share"] = opponent_share
+            game["away_chemistry"] = chemistry
             game.update(bankroll.enrich(row, game))
             games.append(game)
         book = bankroll.summarize(games, [2025])
@@ -118,11 +121,19 @@ class BankrollTests(unittest.TestCase):
         self.assertEqual(stampede["bets"], 3)
         self.assertEqual(stampede["with_vet_line"]["bets"], 1)
         self.assertEqual(stampede["with_vet_line"]["net_cents"], 13_500)
+        self.assertEqual(stampede["without_vet_line"]["bets"], 1)
+        self.assertEqual(book["great_wall_dog"]["moneyline"]["bets"], 4)
+        great_wall_only = book["great_wall_no_chemistry"]["moneyline"]
+        self.assertEqual(great_wall_only["with_vet_line"]["bets"], 0)
+        self.assertEqual(great_wall_only["without_vet_line"]["wins"], 1)
+        self.assertEqual(book["all"]["moneyline"]["with_vet_line"]["bets"], 2)
+        self.assertEqual(book["all"]["moneyline"]["without_vet_line"]["bets"], 2)
         self.assertEqual(book["chemistry_dog"]["moneyline"]["with_vet_line"]["bets"], 2)
         self.assertEqual(book["chemistry"]["ats"]["with_vet_line"]["pushes"], 2)
         empty = book["buffalo_stampede"]["ats"]["with_vet_line"]
         self.assertEqual(empty["bets"], 0)
         self.assertIsNone(empty["win_pct"])
+        self.assertIsNone(book["buffalo_stampede"]["ats"]["without_vet_line"]["roi_pct"])
 
     def test_favorite_requires_a_strict_market_favorite_and_chemistry_edge(self):
         for odds, spread, chemistry, expected in (

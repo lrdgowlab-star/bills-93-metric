@@ -132,6 +132,31 @@ function renderStrategyLegend() {
   }
 }
 
+function renderWinRateChart() {
+  const labels = {
+    buffalo_stampede: cohortLabels.buffalo_stampede,
+    great_wall_no_chemistry: cohortLabels.great_wall_dog,
+    chemistry_dog: cohortLabels.chemistry_dog,
+    trench_bullies_fav: cohortLabels.trench_bullies_fav,
+    all: cohortLabels.all,
+  };
+  const splits = { with_vet_line: "+ Vet Line", without_vet_line: "No Vet Line" };
+  const rows = Object.entries(labels).flatMap(([rule, label]) =>
+    Object.keys(markets).flatMap((market) => Object.entries(splits).flatMap(([key, split]) => {
+      const stats = bankroll[rule]?.[market]?.[key];
+      return stats ? [{ label, market, split, stats }] : [];
+    })));
+  rows.sort((a, b) => (b.stats.win_pct ?? -Infinity) - (a.stats.win_pct ?? -Infinity));
+  byId("win-rate-chart-rows").innerHTML = rows.map(({ label, market, split, stats }, index) => `
+    <tr>
+      <td>#${index + 1}</td>
+      <th scope="row">${label}<small>${marketPills[market]} · ${split}</small></th>
+      <td><strong>${pct(stats.win_pct)}</strong></td>
+      <td>${record(stats)}</td>
+      <td class="${tone(stats.roi_pct)}">${stats.roi_pct > 0 ? "+" : ""}${pct(stats.roi_pct)}</td>
+    </tr>`).join("") || '<tr><td colspan="5">Win-rate chart data is unavailable.</td></tr>';
+}
+
 function renderBacktest() {
   const sort = document.querySelector("[name=strategy-sort]:checked").value;
   const rows = Object.keys(cohortLabels).flatMap((rule) => Object.keys(markets).map((market) =>
@@ -598,6 +623,7 @@ async function load() {
   refreshWeeks("preview");
   renderBacktest();
   renderStrategyLegend();
+  renderWinRateChart();
   renderTravel();
   renderMatchups();
   renderGrades();

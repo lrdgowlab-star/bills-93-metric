@@ -129,6 +129,11 @@ dt { font-size: .77rem; color: var(--muted); }
 .methodology { padding-block: 0; }
 .methodology summary { min-height: 44px; padding-block: .65rem; font-weight: 700; }
 .methodology p { margin-bottom: .75rem; color: var(--muted); font-size: .86rem; }
+.win-rate-chart table { width: 100%; border-collapse: collapse; margin-bottom: .5rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.win-rate-chart th, .win-rate-chart td { padding: .35rem .18rem; text-align: right; border-top: 1px solid var(--line); }
+.win-rate-chart th:nth-child(2), .win-rate-chart th[scope="row"] { text-align: left; }
+.win-rate-chart td { white-space: nowrap; }
+.win-rate-chart small { display: block; color: var(--muted); font-size: .7rem; font-weight: 400; }
 .view-title { margin: .55rem 0 1rem; }
 .view-title h2 { font-size: 2rem; }
 .view-title p:last-child { margin-top: .25rem; }

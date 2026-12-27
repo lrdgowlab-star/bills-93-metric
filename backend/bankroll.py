@@ -8,7 +8,6 @@ STAKE_CENTS = 10_000
 GREAT_WALL = 10
 MARKETS = ("moneyline", "ats")
 STRATEGIES = ("all", "great_wall_dog", "chemistry_dog", "chemistry", "buffalo_stampede", "trench_bullies_fav", "vet_line_dog")
-VET_LINE_STACKS = frozenset(("great_wall_dog", "chemistry_dog", "chemistry", "buffalo_stampede", "trench_bullies_fav"))
 TRAVEL_STRATEGIES = ("home", "line", "line_dog", "chemistry", "chemistry_dog")
 TRAVEL_COHORTS = {
     "west3": "East → West (3 zones)",
@@ -136,16 +135,31 @@ def season_stats(tickets, seasons):
 
 
 def summarize(games, seasons):
-    book = {key: {} for key in STRATEGIES}
-    for key, markets in book.items():
-        for market in MARKETS:
-            qualifying = [(g["season"], g["betting"][market][g["pick_side"]], g["vet_line_edge"])
-                          for g in games if g["signals"][market][key]]
-            summary = season_stats(((year, ticket) for year, ticket, _ in qualifying), seasons)
-            if key in VET_LINE_STACKS:
-                summary["with_vet_line"] = season_stats(
-                    ((year, ticket) for year, ticket, edge in qualifying if edge), seasons)
-            markets[market] = summary
+    book = {key: {} for key in (*STRATEGIES, "great_wall_no_chemistry")}
+    for market in MARKETS:
+        cohorts = {key: [] for key in book}
+        for game in games:
+            pick = game["pick_side"]
+            if not pick:
+                continue
+            signals = game["signals"][market]
+            shares_known = all(game.get(f"{side}_young_oline_snap_share") is not None
+                               for side in ("home", "away"))
+            edge = game["vet_line_edge"] if shares_known else None
+            entry = (game["season"], game["betting"][market][pick], edge)
+            for key in STRATEGIES:
+                if signals[key]:
+                    cohorts[key].append(entry)
+            if signals["great_wall_dog"] and not signals["buffalo_stampede"]:
+                cohorts["great_wall_no_chemistry"].append(entry)
+        for key, qualifying in cohorts.items():
+            book[key][market] = {
+                **season_stats(((year, ticket) for year, ticket, _ in qualifying), seasons),
+                "with_vet_line": season_stats(
+                    ((year, ticket) for year, ticket, edge in qualifying if edge is True), seasons),
+                "without_vet_line": season_stats(
+                    ((year, ticket) for year, ticket, edge in qualifying if edge is False), seasons),
+            }
     return book
 
 
