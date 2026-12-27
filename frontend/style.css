@@ -88,8 +88,8 @@ h2 { color: var(--bills-royal); font-size: 1.25rem; line-height: 1.24; letter-sp
 .travel-panel [data-strategy-icon] { display: inline; }
 .travel-panel .strategy-icon { display: inline-block; margin-right: .35rem; vertical-align: middle; }
 .market-angle { color: var(--blue); }
-.proof-badges { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
-.proof-badges .badge { font-size: .75rem; font-variant-numeric: tabular-nums; }
+.proof-badges { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .35rem; }
+.proof-badges .badge { padding: .1rem .25rem; white-space: nowrap; font-size: .72rem; font-variant-numeric: tabular-nums; }
 .proof-badges strong { color: var(--ink); }
 .vet-line-proof { margin-top: .35rem; color: var(--bills-royal); font-variant-numeric: tabular-nums; }
 .slate-side-label { color: var(--muted); font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }

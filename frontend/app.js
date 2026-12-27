@@ -66,8 +66,8 @@ function sizing(line) {
   return line ? `${decimal(line.height_inches)}″ · ${decimal(line.weight_lbs)} lb` : "Size unavailable";
 }
 
-function pct(value) {
-  return Number.isFinite(value) ? `${decimal(value, 2)}%` : "—";
+function pct(value, digits = 2) {
+  return Number.isFinite(value) ? `${decimal(value, digits)}%` : "—";
 }
 
 function weekName(week) {
@@ -283,12 +283,13 @@ function betLabel({ market, line }) {
   return market === "ats" ? `Spread ${line ? american(line) : "PK"}` : "Moneyline";
 }
 
-function signedPct(value) {
-  return `${value > 0 ? "+" : ""}${pct(value)}`;
+function signedPct(value, digits) {
+  return `${value > 0 ? "+" : ""}${pct(value, digits)}`;
 }
 
-function roiLabel(value) {
-  return value == null ? "ROI unavailable" : `${signedPct(value)} ROI`;
+function proofPill(label, period, stats) {
+  const roi = stats.roi_pct == null ? "ROI unavailable" : `${signedPct(stats.roi_pct)} ROI`;
+  return `<span class="badge" title="${period}: ${pct(stats.win_pct)} win rate · ${roi}">${label}: <strong>${pct(stats.win_pct, 1)}</strong> (${signedPct(stats.roi_pct, 1)})</span>`;
 }
 
 function slateOption(team, option, game, showRule, topPick) {
@@ -303,9 +304,10 @@ function slateOption(team, option, game, showRule, topPick) {
     <div class="pick-heading"><strong>Pick: Bet ${team} ${betLabel(option)} (${american(ticket.odds)})</strong>
       ${topPick ? '<span class="badge top-pick-badge">TOP PICK</span>' : ""}</div>
     ${market === "ats" ? `<p class="market-angle fine">${spreadAngle(option, stats, game)}</p>` : ""}
+    ${showRule ? `<p class="muted fine">${cohortLabels[rule]}</p>` : ""}
     <div class="proof-badges">
-      <span class="badge">${showRule ? `${cohortLabels[rule]} · ` : ""}${stats.by_season.length}-Yr: <strong>${pct(stats.win_pct)}</strong> (${roiLabel(stats.roi_pct)})</span>
-      ${latest ? `<span class="badge">${latest.season}: <strong>${pct(latest.win_pct)}</strong> (${roiLabel(latest.roi_pct)})</span>` : ""}
+      ${proofPill(`${stats.by_season.length}Y`, `${stats.by_season.length}-year backtest`, stats)}
+      ${latest ? proofPill(`'${String(latest.season).slice(-2)}`, latest.season, latest) : ""}
     </div>
     ${vetProof}
   </div>`;
@@ -388,7 +390,7 @@ function renderTopBets(playing, live) {
   bets.sort((a, b) => a.option.scenario.rank - b.option.scenario.rank);
   byId("top-bets-note").textContent = !bets.length ? "No qualifying bets with a matching ROI scenario."
     : live ? "Ranked by historical scenario ROI." : "Archived slate preview · ranked by historical scenario ROI.";
-  byId("top-bets-list").innerHTML = bets.slice(0, 3).map(({ team, option }, index) => `
+  byId("top-bets-list").innerHTML = bets.slice(0, 5).map(({ team, option }, index) => `
     <li><span class="rank">#${index + 1}</span>
       <strong>${escapeHtml(team)} ${betLabel(option)} (${american(option.ticket.odds)})</strong>
       <span class="badge">ROI #${option.scenario.rank}/${roiScenarios.length} (${signedPct(option.scenario.stats.roi_pct)})</span></li>`).join("");
