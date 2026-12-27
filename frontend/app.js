@@ -378,6 +378,17 @@ function showStrategyTip(trigger, pinned = false) {
   trigger.setAttribute("aria-expanded", "true");
 }
 
+function closedGameStatus(game) {
+  if (game.game_status === "post") return "FINAL";
+  if (game.game_status === "in") return "LIVE";
+  if (slate.mode === "live" && Date.parse(game.kickoff) <= Date.now()) return "CLOSED";
+  return "";
+}
+
+function gameStatusBadge(status, detail = "") {
+  return status ? `<span class="badge game-status">${status}${detail ? ` · ${escapeHtml(detail)}` : ""}</span>` : "";
+}
+
 function slateCard({ game, picks, top }) {
   const { pick, grade_gap: gap } = game.predictions[variant];
   const team = escapeHtml(pick);
@@ -386,9 +397,11 @@ function slateCard({ game, picks, top }) {
   const primary = stampede ? { ...stampede, rule: "buffalo_stampede" } : top ?? picks[0];
   const mixedRules = picks.some(({ rule }) => rule !== primary.rule);
   const betterChemistry = picks.some(({ rules }) => rules.some((rule) => strategyFamily(rule) === "chemistry"));
-  return `<article class="panel slate-card">
+  const status = closedGameStatus(game);
+  const detail = status === "LIVE" ? game.status_detail : "";
+  return `<article class="panel slate-card${status ? " game-closed" : ""}">
     ${strategyHeader(primary, picks, game, top)}
-    <time class="muted fine" datetime="${escapeHtml(game.gameday)}">${dateFormat.format(new Date(game.gameday + "T12:00:00Z"))}</time>
+    <div class="slate-date"><time class="muted fine" datetime="${escapeHtml(game.gameday)}">${dateFormat.format(new Date(game.gameday + "T12:00:00Z"))}</time>${gameStatusBadge(status, detail)}</div>
     <div class="match-sides">${slateSide(game, "away")}${slateSide(game, "home")}</div>
     ${picks.length ? `<p class="pick-why fine"><strong>Why ${team}:</strong> +${decimal(gap)} pt O-Line gap${betterChemistry ? " · better chemistry" : ""}.</p>
     ${picks.map((option) => slateOption(team, option, game, mixedRules, option === top)).join("")}` : `<p class="muted fine">${passReason(game)}</p>${forcedBet(game)}`}
@@ -398,13 +411,14 @@ function slateCard({ game, picks, top }) {
 
 function renderTopBets(playing, live) {
   const bets = playing.flatMap(({ game, picks }) =>
-    picks.filter(({ scenario }) => scenario).map((option) => ({ team: game.predictions[variant].pick, option })));
+    picks.filter(({ scenario }) => scenario).map((option) => ({ team: game.predictions[variant].pick, option, status: closedGameStatus(game) })));
   bets.sort((a, b) => a.option.scenario.rank - b.option.scenario.rank);
   byId("top-bets-note").textContent = !bets.length ? "No qualifying bets with a matching ROI scenario."
-    : live ? "Ranked by historical scenario ROI." : "Archived slate preview · ranked by historical scenario ROI.";
-  byId("top-bets-list").innerHTML = bets.slice(0, 5).map(({ team, option }, index) => `
-    <li class="${roiTierClass(option.scenario.rank)}"><span class="rank">#${index + 1}</span>
+    : live ? "Ranked by historical scenario ROI. Started games stay listed for review." : "Archived slate preview · ranked by historical scenario ROI.";
+  byId("top-bets-list").innerHTML = bets.slice(0, 5).map(({ team, option, status }, index) => `
+    <li class="${roiTierClass(option.scenario.rank)}${status ? " game-closed" : ""}"><span class="rank">#${index + 1}</span>
       <strong>${escapeHtml(team)} ${betLabel(option)} (${american(option.ticket.odds)})</strong>
+      ${gameStatusBadge(status)}
       <span class="badge">ROI #${option.scenario.rank}/${roiScenarios.length} (${signedPct(option.scenario.stats.roi_pct)})</span></li>`).join("");
   byId("top-bets-list").hidden = !bets.length;
 }
@@ -424,7 +438,7 @@ function renderSlate() {
     .filter((year) => year != null))].sort() : [];
   const archiveNote = `Grades and chemistry use ${projectionYears.join(", ") || "archived"} projections, not live lineups.`;
   byId("slate-note").textContent = live
-    ? `ESPN prices can change. ${archiveNote} Win rates come from backtests, not this game's odds.`
+    ? `ESPN prices can change. Closed games show the last recorded pregame quote or ESPN’s closing price when available. ${archiveNote} Win rates come from backtests, not this game's odds.`
     : "These games are not open for betting. Win rates are backtest results for each rule and market, not odds of winning this game.";
   const rows = games.map((game) => {
     const picks = recommendations(game).map((option) => ({ ...option, scenario: scenarioForBet(option, game) }));
@@ -453,10 +467,6 @@ async function loadSlate(refresh = false) {
   try {
     if (staticHosting) {
       slate = await api("./data/upcoming.json");
-      if (slate.mode === "live") {
-        slate.games = slate.games.filter((game) => Date.parse(game.kickoff) > Date.now());
-        if (!slate.games.length) slate = { mode: "preview", reason: "no_live_odds" };
-      }
     } else {
       try {
         slate = await api(`./api/upcoming${refresh ? "?refresh=1" : ""}`);

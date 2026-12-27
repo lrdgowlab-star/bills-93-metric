@@ -3,8 +3,10 @@ import json
 import subprocess
 import threading
 import unittest
+from copy import deepcopy
 from datetime import datetime, timezone
 from http.client import HTTPConnection
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch, Mock
@@ -140,8 +142,6 @@ class APITests(unittest.TestCase):
         self.assertEqual(json.loads(preview)["reason"], "no_live_odds")
 
     def test_scoreboard_cache_and_refresh(self):
-        from io import BytesIO
-
         cache = server.upcoming.Scoreboard()
         with patch.object(server.upcoming, "monotonic", return_value=100) as timer, patch.object(
             server.upcoming, "urlopen", side_effect=[BytesIO(b'{"events":[]}'), OSError("offline")],
@@ -153,6 +153,82 @@ class APITests(unittest.TestCase):
             self.assertTrue(cache.read(refresh=True)[1])
             self.assertTrue(cache.read()[1])
             self.assertEqual(fetch.call_count, 2)
+
+    def test_upcoming_keeps_pregame_picks_and_recovers_missing_closing_odds(self):
+        quote = {
+            "moneyline": {"home": {"close": {"odds": "+150"}}, "away": {"close": {"odds": "-170"}}},
+            "pointSpread": {"home": {"close": {"line": "+3.5", "odds": "-110"}},
+                            "away": {"close": {"line": "-3.5", "odds": "-110"}}},
+        }
+        def event(game_id, state, detail, date, odds=None):
+            return {"id": game_id, "date": date, "season": {"year": 2098, "type": 2},
+                    "week": {"number": 16}, "status": {"type": {"state": state, "shortDetail": detail}},
+                    "competitions": [{"neutralSite": False, "competitors": [
+                        {"homeAway": "home", "team": {"abbreviation": "LAR"}},
+                        {"homeAway": "away", "team": {"abbreviation": "BUF"}},
+                    ], "odds": odds or []}]}
+
+        historical = {"result": "final", "kickoff": "2098-12-20T18:00:00+00:00", "season": 2098,
+                      "home_team": "LA", "away_team": "BUF", "home_chemistry": 8, "away_chemistry": 4,
+                      "home_young_oline_snaps": [18, 200], "away_young_oline_snaps": [42, 200],
+                      "home_line": {"size_and_injury": {"grade": 70}},
+                      "away_line": {"size_and_injury": {"grade": 55}}}
+        bundle = {"seasons": [{"season": 2098, "weeks": [{"week": 15, "games": [historical]}]}]}
+        self.bundle.write_text(json.dumps(bundle), encoding="utf-8")
+        first_start, later_start = "2098-12-27T18:00:00Z", "2098-12-27T21:00:00Z"
+        events = [event("1", "pre", "Scheduled", first_start, [quote])]
+        closing = deepcopy(quote)
+        closing["moneyline"]["home"]["close"]["odds"] = "+140"
+        def feed(url, **kwargs):
+            if url == server.upcoming.SCOREBOARD:
+                return BytesIO(json.dumps({"events": events}).encode())
+            if url.endswith("event=2"):
+                return BytesIO(json.dumps({"pickcenter": [closing]}).encode())
+            if url.endswith("event=3"):
+                raise OSError("Missing summary")
+            raise AssertionError(url)
+
+        scoreboard = server.upcoming.Scoreboard()
+        clock = Mock(wraps=datetime)
+        clock.now.return_value = datetime(2098, 12, 27, 17, tzinfo=timezone.utc)
+        with patch.object(server, "SCOREBOARD", scoreboard), patch.object(
+            server.upcoming, "datetime", clock
+        ), patch.object(server.upcoming, "urlopen", side_effect=feed) as fetch, patch.object(
+            server.upcoming, "monotonic", return_value=100
+        ) as timer:
+            _, _, body = self.request("GET", "/api/upcoming")
+            original = json.loads(body)["games"][0]
+            self.assertEqual(original["game_status"], "pre")
+            self.assertEqual(original["odds_source"], "scoreboard")
+            clock.now.return_value = datetime(2098, 12, 27, 20, tzinfo=timezone.utc)
+            after_kickoff = deepcopy(historical)
+            after_kickoff["kickoff"] = datetime.fromisoformat(first_start.replace("Z", "+00:00")).isoformat()
+            after_kickoff["home_line"]["size_and_injury"]["grade"] = 30
+            bundle["seasons"][0]["weeks"].append({"week": 16, "games": [after_kickoff]})
+            self.bundle.write_text(json.dumps(bundle), encoding="utf-8")
+            events[:] = [event("1", "in", "Q3 4:12", first_start),
+                         event("2", "post", "Final", first_start),
+                         event("3", "post", "Final", first_start),
+                         event("4", "pre", "Scheduled", later_start, [quote])]
+            timer.return_value = 131
+            status, _, body = self.request("GET", "/api/upcoming?refresh=1")
+            games = json.loads(body)["games"]
+            self.assertEqual(status, 200)
+            self.assertEqual([g["game_status"] for g in games], ["in", "post", "post", "pre"])
+            self.assertEqual([g["status_detail"] for g in games], ["Q3 4:12", "Final", "Final", "Scheduled"])
+            self.assertEqual([g["odds_source"] for g in games], ["last_pregame", "espn_closing", None, "scoreboard"])
+            for field in ("betting", "signals", "predictions"):
+                self.assertEqual(games[0][field], original[field])
+            self.assertEqual(games[1]["betting"]["moneyline"]["home"]["odds"], 140)
+            self.assertIsNone(games[2]["betting"]["moneyline"]["home"]["odds"])
+            self.assertEqual(fetch.call_count, 4)
+            events[:] = [event("1", "post", "Final", first_start)]
+            timer.return_value = 162
+            _, _, body = self.request("GET", "/api/upcoming?refresh=1")
+            final = json.loads(body)
+            self.assertEqual(final["mode"], "live")
+            self.assertEqual(final["games"][0]["game_status"], "post")
+            self.assertEqual(final["games"][0]["betting"], original["betting"])
 
     @patch.object(server.subprocess, "run")
     def test_refresh_success_and_content_type(self, run):

@@ -3,9 +3,11 @@
 import json
 import math
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from threading import Lock
 from time import monotonic
+from urllib.parse import urlencode
 from urllib.request import urlopen
 from zoneinfo import ZoneInfo
 
@@ -18,6 +20,7 @@ else:
 
 
 SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
+SUMMARY = SCOREBOARD.rsplit("/", 1)[0] + "/summary"
 EASTERN = ZoneInfo("America/New_York")
 VARIANT = "size_and_injury"
 TEAM_ALIASES = {"WSH": "WAS", "LAR": "LA"}
@@ -30,6 +33,7 @@ class Scoreboard:
         self.events = []
         self.unavailable = False
         self.updated_at = None
+        self.quotes = {}
 
     def read(self, refresh=False):
         with self.lock:
@@ -43,10 +47,38 @@ class Scoreboard:
                 except (OSError, ValueError, KeyError, TypeError):
                     self.events, self.unavailable, self.updated_at = [], True, None
                 else:
-                    self.events, self.unavailable = events, False
+                    self.events = self.with_closing_quotes(events)
+                    self.unavailable = False
                     self.updated_at = datetime.now(timezone.utc).isoformat()
                 self.checked = monotonic()
             return self.events, self.unavailable, self.updated_at
+
+    def with_closing_quotes(self, events):
+        current = current_week(events)
+        self.quotes = {str(event["id"]): self.quotes[str(event["id"])]
+                       for _, event, _ in current if str(event["id"]) in self.quotes}
+        missing = []
+        for _, event, row in current:
+            game_id = row["game_id"]
+            competition = event["competitions"][0]
+            if row["game_status"] == "pre":
+                if has_prices(row):
+                    self.quotes[game_id] = ("last_pregame", competition["odds"][0])
+            elif game_id in self.quotes:
+                source, quote = self.quotes[game_id]
+                competition["odds"], competition["odds_source"] = [quote], source
+            elif has_prices(row):
+                self.quotes[game_id] = ("scoreboard", competition["odds"][0])
+            else:
+                missing.append((game_id, competition))
+        if missing:
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                results = pool.map(closing_quote, (game_id for game_id, _ in missing))
+                for (game_id, competition), quote in zip(missing, results):
+                    if quote is not None:
+                        self.quotes[game_id] = ("espn_closing", quote)
+                        competition["odds"], competition["odds_source"] = [quote], "espn_closing"
+        return [event for _, event, _ in current]
 
 
 def number(value):
@@ -66,15 +98,43 @@ def market_price(odds, market, side):
     return None
 
 
-def schedule_event(event, now):
+def odds_row(odds):
+    home_line = odds.get("pointSpread", {}).get("home", {}).get("close", {}).get("line")
+    spread = 0 if home_line in ("PK", "PICK") else number(home_line)
+    prices = {"spread_line": -spread if spread is not None else None}
+    for side in ("home", "away"):
+        prices[f"{side}_moneyline"] = market_price(odds, "moneyline", side)
+        prices[f"{side}_spread_odds"] = market_price(odds, "pointSpread", side)
+    return prices
+
+
+def has_prices(row):
+    return bool((row["home_moneyline"] and row["away_moneyline"]) or
+                (row["spread_line"] is not None and (row["home_spread_odds"] or row["away_spread_odds"])))
+
+
+def closing_quote(game_id):
+    try:
+        with urlopen(SUMMARY + "?" + urlencode({"event": game_id}), timeout=6) as response:
+            quotes = json.load(response).get("pickcenter") or []
+        for quote in quotes:
+            if has_prices(odds_row(quote)):
+                return quote
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return None
+
+
+def schedule_event(event):
     season = event["season"]
     if season["type"] not in (2, 3):
         return None
     competition = event["competitions"][0]
-    if event["status"]["type"]["state"] != "pre":
+    status = event["status"]["type"]
+    if status["state"] not in ("pre", "in", "post"):
         return None
     start = datetime.fromisoformat(event["date"].replace("Z", "+00:00"))
-    if start <= now:
+    if start.tzinfo is None:
         return None
     local = start.astimezone(EASTERN)
     teams = {}
@@ -84,20 +144,37 @@ def schedule_event(event, now):
     if set(teams) != {"home_team", "away_team"}:
         return None
     odds = (competition.get("odds") or [{}])[0]
-    home_line = odds.get("pointSpread", {}).get("home", {}).get("close", {}).get("line")
-    spread = 0 if home_line in ("PK", "PICK") else number(home_line)
+    prices = odds_row(odds)
     row = {
         **teams, "location": "Home" if competition.get("neutralSite") is False else "Neutral",
         "gametime": local.strftime("%H:%M"),
         "game_id": str(event["id"]), "gameday": local.date().isoformat(),
         "season": season["year"], "week": event["week"]["number"],
         "game_type": "REG" if season["type"] == 2 else "POST",
-        "spread_line": -spread if spread is not None else None,
+        "game_status": status["state"],
+        "status_detail": status.get("shortDetail"),
+        "odds_source": competition.get("odds_source", "scoreboard") if has_prices(prices) else None,
+        **prices,
     }
-    for side in ("home", "away"):
-        row[f"{side}_moneyline"] = market_price(odds, "moneyline", side)
-        row[f"{side}_spread_odds"] = market_price(odds, "pointSpread", side)
     return start, row
+
+
+def current_week(events):
+    parsed = []
+    for event in events:
+        try:
+            entry = schedule_event(event)
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError):
+            continue
+        if entry:
+            start, row = entry
+            parsed.append((start, event, row))
+    parsed.sort(key=lambda entry: entry[0])
+    if not parsed:
+        return []
+    first = next((row for _, _, row in parsed if row["game_status"] != "post"), parsed[-1][2])
+    key = ("season", "week", "game_type")
+    return [(start, event, row) for start, event, row in parsed if all(row[k] == first[k] for k in key)]
 
 
 def team_snapshots(seasons, before):
@@ -126,7 +203,8 @@ def team_snapshots(seasons, before):
 
 
 def project(row, start, snapshots, young_shares):
-    game = {key: row[key] for key in ("home_team", "away_team", "game_id", "gameday", "season", "week", "game_type")}
+    game = {key: row[key] for key in ("home_team", "away_team", "game_id", "gameday", "season", "week", "game_type",
+                                      "game_status", "status_detail", "odds_source")}
     game.update(result="pending", kickoff=start.isoformat())
     for side in ("home", "away"):
         _, year, line, chemistry = snapshots.get(row[f"{side}_team"], (None, None, None, None))
@@ -146,26 +224,19 @@ def project(row, start, snapshots, young_shares):
 def slate(bundle, events, unavailable, updated_at, now=None):
     now = now or datetime.now(timezone.utc)
     seasons = bundle["seasons"]
-    parsed = []
-    for event in events:
-        try:
-            entry = schedule_event(event, now)
-        except (ValueError, TypeError, KeyError, IndexError, AttributeError):
-            continue
-        if entry:
-            parsed.append(entry)
-    parsed.sort(key=lambda entry: entry[0])
-    if parsed:
-        _, first = parsed[0]
-        key = ("season", "week", "game_type")
-        current = [(start, row) for start, row in parsed if all(row[k] == first[k] for k in key)]
-        if any((row["home_moneyline"] and row["away_moneyline"]) or
-               (row["spread_line"] is not None and (row["home_spread_odds"] or row["away_spread_odds"]))
-               for _, row in current):
-            snapshots, young_shares = team_snapshots(seasons, now)
+    current = current_week(events)
+    if current:
+        _, _, first = current[0]
+        if any(has_prices(row) or row["game_status"] != "pre" for _, _, row in current):
+            snapshots = {}
+            games = []
+            for start, _, row in current:
+                cutoff = min(start, now)
+                if cutoff not in snapshots:
+                    snapshots[cutoff] = team_snapshots(seasons, cutoff)
+                games.append(project(row, start, *snapshots[cutoff]))
             return {"mode": "live", "season": first["season"], "week": first["week"],
-                    "updated_at": updated_at,
-                    "games": [project(row, start, snapshots, young_shares) for start, row in current]}
+                    "updated_at": updated_at, "games": games}
     for season in reversed(seasons):
         for week in reversed(season["weeks"]):
             if any(game["result"] != "pending" for game in week["games"]):

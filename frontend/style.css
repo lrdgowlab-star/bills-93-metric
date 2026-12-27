@@ -57,6 +57,9 @@ h2 { color: var(--bills-royal); font-size: 1.25rem; line-height: 1.24; letter-sp
 .top-bets li { display: flex; align-items: baseline; flex-wrap: wrap; gap: .18rem .45rem; padding: .3rem .35rem; border: 1px solid var(--tier-border, var(--line)); border-radius: .35rem; background: var(--tier-bg, var(--card)); font-size: .82rem; }
 .top-bets li + li { margin-top: .2rem; }
 .top-bets .badge { margin-inline-start: auto; font-size: .72rem; font-variant-numeric: tabular-nums; }
+.top-bets .game-closed { --tier-bg: #f1f5f9; --tier-border: var(--line); color: var(--muted); }
+.top-bets .game-status { margin-inline-start: 0; }
+.game-status { color: var(--muted); background: #e2e8f0; font-size: .65rem; font-weight: 750; white-space: nowrap; }
 .roi-tier-prime { --tier-bg: #ecfdf5; --tier-border: #a7f3d0; }
 .roi-tier-solid { --tier-bg: #fff; }
 .roi-tier-lower { --tier-bg: #fef2f2; --tier-border: #fecaca; }
@@ -100,6 +103,8 @@ h2 { color: var(--bills-royal); font-size: 1.25rem; line-height: 1.24; letter-sp
 .vet-line-proof { margin-top: .35rem; color: var(--bills-royal); font-variant-numeric: tabular-nums; }
 .slate-side-label { color: var(--muted); font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .slate-card h4 { margin: 0; font-size: 1rem; }
+.slate-card.game-closed, .slate-card.game-closed .recommendation { background: #f8fafc; }
+.slate-date { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
 .slate-side-grades { display: flex; flex-wrap: wrap; gap: .1rem .45rem; margin-top: .25rem; color: var(--muted); font-size: .78rem; }
 .slate-side-grades strong { color: var(--ink); }
 .slate-card .slate-odds { margin: .4rem 0 0; padding-top: .35rem; border-top: 1px solid var(--line); }
