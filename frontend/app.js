@@ -346,10 +346,12 @@ function strategyHeader(primary, picks, game, top) {
   if (primary && game.travel?.direction === "west") secondary.push("jet_lag");
   const stayAway = primary ? "" : '<span class="badge stay-away-badge">STAY AWAY</span>';
   const ranks = scenarioRankBadges(top?.scenario);
-  return `<header class="slate-strategy${stampede ? " slate-strategy-stampede" : primary ? "" : " slate-strategy-pass"}${ranks ? " slate-strategy-ranked" : ""}">
-    <h3>${strategyTrigger(family, true, role(family))}</h3>
+  return `<header class="slate-strategy${stampede ? " slate-strategy-stampede" : primary ? "" : " slate-strategy-pass"}">
+    <div class="slate-strategy-main">
+      <h3>${strategyTrigger(family, true, role(family))}</h3>
+      ${secondary.length ? `<span class="slate-strategy-extras"><span aria-hidden="true">+</span>${secondary.map((rule) => strategyTrigger(rule, rule === "vet_line", role(rule))).join("")}${stayAway}</span>` : stayAway}
+    </div>
     ${ranks}
-    ${secondary.length ? `<span class="slate-strategy-extras"><span aria-hidden="true">+</span>${secondary.map((rule) => strategyTrigger(rule, rule === "vet_line", role(rule))).join("")}${stayAway}</span>` : stayAway}
     <div class="strategy-tip" role="tooltip" hidden></div>
   </header>`;
 }
