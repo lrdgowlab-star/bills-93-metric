@@ -26,6 +26,42 @@ VARIANT = "size_and_injury"
 TEAM_ALIASES = {"WSH": "WAS", "LAR": "LA"}
 
 
+def scoreboard_events(url):
+    with urlopen(url, timeout=6) as response:
+        events = json.load(response)["events"]
+    if not isinstance(events, list):
+        raise ValueError("Missing ESPN events")
+    return events
+
+
+def week_key(event):
+    return event["season"]["year"], event["season"]["type"], event["week"]["number"]
+
+
+def next_week_events(events):
+    if not events:
+        return events
+    try:
+        current = week_key(events[0])
+        if not all(event["status"]["type"]["state"] == "post" and week_key(event) == current
+                   for event in events):
+            return events
+        year, season_type, week = current
+        if season_type == 2:
+            next_type, next_week = (2, week + 1) if week < 18 else (3, 1)
+        elif season_type == 3 and week < 5:
+            next_type, next_week = 3, week + 1
+        else:
+            return events
+        query = urlencode({"dates": year, "seasontype": next_type, "week": next_week})
+        upcoming = scoreboard_events(f"{SCOREBOARD}?{query}")
+        if upcoming and all(week_key(event) == (year, next_type, next_week) for event in upcoming):
+            return upcoming
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return events
+
+
 class Scoreboard:
     def __init__(self):
         self.lock = Lock()
@@ -40,14 +76,11 @@ class Scoreboard:
             ttl = 30 if refresh else 300
             if self.checked is None or monotonic() - self.checked >= ttl:
                 try:
-                    with urlopen(SCOREBOARD, timeout=6) as response:
-                        events = json.load(response)["events"]
-                    if not isinstance(events, list):
-                        raise ValueError("Missing ESPN events")
+                    events = scoreboard_events(SCOREBOARD)
                 except (OSError, ValueError, KeyError, TypeError):
                     self.events, self.unavailable, self.updated_at = [], True, None
                 else:
-                    self.events = self.with_closing_quotes(events)
+                    self.events = self.with_closing_quotes(next_week_events(events))
                     self.unavailable = False
                     self.updated_at = datetime.now(timezone.utc).isoformat()
                 self.checked = monotonic()

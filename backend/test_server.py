@@ -10,6 +10,7 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch, Mock
+from urllib.parse import parse_qs, urlsplit
 
 from backend import server
 
@@ -154,6 +155,38 @@ class APITests(unittest.TestCase):
             self.assertTrue(cache.read()[1])
             self.assertEqual(fetch.call_count, 2)
 
+    def test_scoreboard_rollover(self):
+        def event(state, season_type, week):
+            return {"season": {"year": 2026, "type": season_type}, "week": {"number": week},
+                    "status": {"type": {"state": state}}}
+
+        def response(events):
+            return BytesIO(json.dumps({"events": events}).encode())
+
+        for current, target in [((2, 16), (2, 17)), ((2, 18), (3, 1)), ((3, 1), (3, 2))]:
+            with self.subTest(current=current):
+                games = [event("post", *current)]
+                next_games = [event("pre", *target)]
+                scoreboard = server.upcoming.Scoreboard()
+                with patch.object(server.upcoming, "urlopen",
+                                  side_effect=[response(games), response(next_games)]) as fetch, patch.object(
+                    scoreboard, "with_closing_quotes", side_effect=lambda events: events
+                ):
+                    self.assertEqual(scoreboard.read()[0], next_games)
+                self.assertEqual(fetch.call_args_list[0].args[0], server.upcoming.SCOREBOARD)
+                self.assertEqual(parse_qs(urlsplit(fetch.call_args_list[1].args[0]).query),
+                                 {"dates": ["2026"], "seasontype": [str(target[0])], "week": [str(target[1])]})
+
+        finished = event("post", 2, 16)
+        for games in [[], [finished, event("pre", 2, 16)], [finished, event("in", 2, 16)], [event("post", 3, 5)]]:
+            with self.subTest(games=games), patch.object(server.upcoming, "urlopen") as fetch:
+                self.assertEqual(server.upcoming.next_week_events(games), games)
+                fetch.assert_not_called()
+
+        for failure in [response([]), response([finished]), OSError("Unavailable")]:
+            with self.subTest(failure=failure), patch.object(server.upcoming, "urlopen", side_effect=[failure]):
+                self.assertEqual(server.upcoming.next_week_events([finished]), [finished])
+
     def test_upcoming_keeps_pregame_picks_and_recovers_missing_closing_odds(self):
         quote = {
             "moneyline": {"home": {"close": {"odds": "+150"}}, "away": {"close": {"odds": "-170"}}},
@@ -182,6 +215,8 @@ class APITests(unittest.TestCase):
         def feed(url, **kwargs):
             if url == server.upcoming.SCOREBOARD:
                 return BytesIO(json.dumps({"events": events}).encode())
+            if url == server.upcoming.SCOREBOARD + "?dates=2098&seasontype=2&week=17":
+                return BytesIO(b'{"events":[]}')
             if url.endswith("event=2"):
                 return BytesIO(json.dumps({"pickcenter": [closing]}).encode())
             if url.endswith("event=3"):
