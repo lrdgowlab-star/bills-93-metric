@@ -476,12 +476,12 @@ async function loadSlate(refresh = false) {
   byId("slate-banner").textContent = staticHosting ? "Loading the published slate…" : "Checking the ESPN scoreboard…";
   try {
     if (staticHosting) {
-      slate = await api("./data/upcoming.json");
+      slate = await publishedData("upcoming.json");
     } else {
       try {
         slate = await api(`./api/upcoming${refresh ? "?refresh=1" : ""}`);
       } catch {
-        slate = await api("./data/upcoming.json");
+        slate = await publishedData("upcoming.json");
       }
     }
   } catch {
@@ -651,6 +651,10 @@ async function api(path, options) {
   return data;
 }
 
+function publishedData(filename) {
+  return api(`./data/${filename}?t=${Date.now()}`, { cache: "no-store" });
+}
+
 async function load() {
   let data;
   try {
@@ -658,7 +662,7 @@ async function load() {
     staticHosting = false;
   } catch (error) {
     try {
-      data = await api("./data/backtest_results.json");
+      data = await publishedData("backtest_results.json");
     } catch {
       throw error;
     }
